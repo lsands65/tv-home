@@ -88,6 +88,32 @@ object Tiles {
     const val MAX_IN_ROW = 9
 }
 
+/** The cards above the dock. */
+object Cards {
+    const val WIDTH = 452f
+    const val HEIGHT = 136f
+    const val GAP = 28f
+    const val RADIUS = 30f
+    const val PADDING = 16f
+    const val ART_WIDTH = 176f
+    const val ART_HEIGHT = 104f
+    const val ART_RADIUS = 16f
+    const val TEXT_LEFT = PADDING + ART_WIDTH + 22f
+    const val TEXT_WIDTH = WIDTH - TEXT_LEFT - PADDING - 8f
+
+    const val FOCUS_SCALE = 1.05f
+    const val RING = 5f
+
+    /** Room around a card for its ring. Nothing may be drawn outside it. */
+    const val MARGIN = 14f
+
+    /** From the top of a card to the top of the dock, and to the top of the row's title. */
+    const val ABOVE_DOCK = 254f
+    const val TITLE_ABOVE = 58f
+
+    const val IN_VIEW = 3
+}
+
 /** Durations in milliseconds. */
 object Motion {
     const val FOCUS = 200f
@@ -112,6 +138,9 @@ object Motion {
 
     const val SCENE_FADE = 1200L
     const val PANEL = 260L
+
+    const val SAVER_FADE = 1800L
+    const val SAVER_PICTURE = 45_000L
 }
 
 object Ink {
@@ -121,5 +150,10 @@ object Ink {
     const val PANEL_SHADE = 0x8005070D.toInt()
     const val ON_WHITE = 0xFF131722.toInt()
     const val ON_WHITE_SOFT = 0xFF3C4457.toInt()
+    const val CARD = 0xDB2C1E14.toInt()
+    const val CARD_EMPTY = 0x28FFFFFF
+    const val CARD_DETAIL = 0xDBFFFFFF.toInt()
+    const val BAR = 0x47FFFFFF
+    const val GLASS_TINT = 0x570A0E1A
     const val SPLASH = 0xFF06080E.toInt()
 }

@@ -3,6 +3,7 @@ package dev.lsands.tvhome.settings
 import dev.lsands.tvhome.data.HdmiInput
 import dev.lsands.tvhome.looks.Look
 import dev.lsands.tvhome.scene.BackgroundChange
+import dev.lsands.tvhome.saver.SaverWait
 import dev.lsands.tvhome.tiles.Tile
 
 /** The settings themselves: which lines there are, what they say and what they change. */
@@ -19,6 +20,8 @@ class SettingsPages(
         fun lookChanged()
         fun tilesChanged()
         fun openTvSettings()
+        fun mayReadWatchList(): Boolean
+        fun askForWatchList()
     }
 
     private enum class Page { MAIN, DOCK, HIDDEN }
@@ -50,7 +53,7 @@ class SettingsPages(
 
     private fun showMain(selected: String) {
         page = Page.MAIN
-        val rows = listOf(
+        val rows = listOfNotNull(
             Row("Dock apps", settings.dock.count { key -> owner.allTiles().any { it.key == key } }.toString()) { if (it >= 0) showDock(null) },
             Row("Hidden apps", settings.hidden.count { key -> owner.allTiles().any { it.key == key } }.toString()) { if (it >= 0) showHidden(0) },
             Row("Look", settings.look.label) {
@@ -62,10 +65,16 @@ class SettingsPages(
                 settings.change = BackgroundChange.entries.cycle(settings.change, step(it))
                 showMain(CHANGE)
             },
+            Row(SAVER, settings.saverWait.label) {
+                settings.saverWait = SaverWait.entries.cycle(settings.saverWait, step(it))
+                showMain(SAVER)
+            },
             Row(STEAM_INPUT, inputs.firstOrNull { it.id == settings.steamInput }?.label ?: if (inputs.isEmpty()) "None found" else "Choose") {
                 chooseInput(step(it))
                 showMain(STEAM_INPUT)
             },
+            // Only there until it is allowed. After that, there is nothing to choose.
+            Row("Keep watching", "Allow") { if (it >= 0) owner.askForWatchList() }.takeIf { !owner.mayReadWatchList() },
             Row("TV settings") { if (it >= 0) owner.openTvSettings() },
         )
         panel.show("Settings", "", rows, rows.indexOfFirst { it.name == selected })
@@ -122,6 +131,7 @@ class SettingsPages(
         /** One less than a full row, which leaves the More apps button its place. */
         const val DOCK_LIMIT = dev.lsands.tvhome.looks.Tiles.MAX_IN_ROW - 1
         private const val CHANGE = "Change background"
+        private const val SAVER = "Start screensaver"
         private const val STEAM_INPUT = "Steam Deck input"
     }
 }

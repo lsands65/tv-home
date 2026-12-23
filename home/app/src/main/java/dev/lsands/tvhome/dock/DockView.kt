@@ -89,6 +89,14 @@ class DockView(context: Context, type: Type) : ViewGroup(context) {
         tiles.forEachIndexed { i, tile -> tracks[i].view.bind(tile) }
     }
 
+    /** False while the selection is somewhere else, which leaves the dock without a ring. */
+    var isActive = true
+        set(value) {
+            if (field == value) return
+            field = value
+            animate(morph = false)
+        }
+
     /** Left or right. */
     fun move(by: Int) {
         if (state.move(by)) animate(morph = false)
@@ -133,9 +141,9 @@ class DockView(context: Context, type: Type) : ViewGroup(context) {
 
     private fun aim(morph: Boolean) {
         morphing = morph
-        dockTracks.forEachIndexed { i, it -> it.aim(plan.dockTile(i), if (morph) plan.dockDelay(i) else 0f) }
+        dockTracks.forEachIndexed { i, it -> it.aim(rest(plan.dockTile(i)), if (morph) plan.dockDelay(i) else 0f) }
         moreTracks.forEachIndexed { i, it -> it.aim(plan.moreTile(i), if (morph) plan.moreDelay(i) else 0f) }
-        button.aim(plan.button(), 0f)
+        button.aim(rest(plan.button()), 0f)
         bandFrom = band.from
         bandTo = band.to
         turnFrom = button.view.turn
@@ -143,6 +151,8 @@ class DockView(context: Context, type: Type) : ViewGroup(context) {
         label.text = if (state.isOpen && state.selected.kind == Tile.Kind.MORE) "Back to dock" else state.selected.label
         label.translationX = plan.selectedCenter * s - LABEL_WIDTH * s / 2
     }
+
+    private fun rest(pose: Pose) = if (isActive || pose.focus == 0f) pose else pose.copy(scale = 1f, focus = 0f)
 
     private fun step(time: Float) {
         dockTracks.forEach { it.step(time, morphing) }

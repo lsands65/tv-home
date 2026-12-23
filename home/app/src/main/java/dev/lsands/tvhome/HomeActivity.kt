@@ -12,11 +12,16 @@ import android.view.KeyEvent
 import android.view.View
 import android.widget.FrameLayout
 import dev.lsands.tvhome.data.AppCatalog
+import dev.lsands.tvhome.data.ArtStore
 import dev.lsands.tvhome.data.TvInputs
+import dev.lsands.tvhome.data.WatchList
 import dev.lsands.tvhome.dock.DockView
+import dev.lsands.tvhome.looks.Cards
 import dev.lsands.tvhome.looks.Look
 import dev.lsands.tvhome.looks.Motion
 import dev.lsands.tvhome.looks.Type
+import dev.lsands.tvhome.saver.SaverView
+import dev.lsands.tvhome.saver.SaverWait
 import dev.lsands.tvhome.scene.SceneLoader
 import dev.lsands.tvhome.scene.SceneSchedule
 import dev.lsands.tvhome.scene.SceneView
@@ -26,6 +31,9 @@ import dev.lsands.tvhome.settings.SettingsPanel
 import dev.lsands.tvhome.tiles.Arrangement
 import dev.lsands.tvhome.tiles.Tile
 import dev.lsands.tvhome.tiles.TileArt
+import dev.lsands.tvhome.watch.WatchCard
+import dev.lsands.tvhome.watch.WatchRow
+import dev.lsands.tvhome.watch.WatchRowView
 import java.util.Date
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -47,13 +55,20 @@ class HomeActivity : Activity(), SettingsPages.Owner {
     private lateinit var panel: SettingsPanel
     private lateinit var pages: SettingsPages
     private lateinit var splash: SteamSplash
+    private lateinit var watchRow: WatchRowView
+    private lateinit var saver: SaverView
+
+    private lateinit var artWorker: ExecutorService
+    private lateinit var watchList: WatchList
+    private lateinit var saverLoader: SceneLoader
+    private var rows: Map<String, WatchRow> = emptyMap()
 
     private var apps: List<Tile> = emptyList()
     private var plain = false
     private var started = false
     private var screenWidth = 0
 
-    /** The only timer: once a minute, and only while Home is on screen. */
+    /** The clock's timer: once a minute, and only while Home is on screen. */
     private val minute = object : Runnable {
         override fun run() {
             val now = System.currentTimeMillis()
@@ -91,6 +106,16 @@ class HomeActivity : Activity(), SettingsPages.Owner {
         panel = SettingsPanel(this, type, "These choices stay on this TV.\nRunning commit ${BuildConfig.COMMIT}")
         pages = SettingsPages(settings, panel, this)
         splash = SteamSplash(this, type)
+        saver = SaverView(this)
+        saver.onCovered = { showBehindSaver(false) }
+        saverLoader = SceneLoader(assets, worker, main)
+
+        // Its own thread, so a slow server holds up nothing but its own pictures.
+        artWorker = Executors.newSingleThreadExecutor()
+        watchList = WatchList(this, worker, main)
+        val size = Look.scaleFor(screenWidth) * Cards.FOCUS_SCALE
+        val store = ArtStore(this, artWorker, main, (Cards.ART_WIDTH * size).toInt(), (Cards.ART_HEIGHT * size).toInt())
+        watchRow = WatchRowView(this, type, store)
 
         // One view holds the focus and Home moves its own selection, so Android never picks where it goes.
         val root = FrameLayout(this)
@@ -98,7 +123,7 @@ class HomeActivity : Activity(), SettingsPages.Owner {
         root.isFocusableInTouchMode = true
         root.defaultFocusHighlightEnabled = false
         root.descendantFocusability = FrameLayout.FOCUS_BLOCK_DESCENDANTS
-        for (part in arrayOf<View>(scene, dock, panel, splash)) root.addView(part)
+        for (part in arrayOf<View>(scene, watchRow, dock, panel, splash, saver)) root.addView(part)
         setContentView(root)
         root.requestFocus()
 
@@ -113,6 +138,8 @@ class HomeActivity : Activity(), SettingsPages.Owner {
         started = true
         minute.run()
         refreshApps()
+        refreshRows()
+        waitForSaver()
     }
 
     override fun onStop() {
@@ -121,7 +148,10 @@ class HomeActivity : Activity(), SettingsPages.Owner {
         started = false
         main.removeCallbacks(minute)
         main.removeCallbacks(switchToDeck)
+        stopSaver()
+        main.removeCallbacks(startSaver)
         dock.settle()
+        watchRow.settle()
         scene.stop()
         panel.hide()
     }
@@ -130,7 +160,9 @@ class HomeActivity : Activity(), SettingsPages.Owner {
         super.onDestroy()
         if (plain) return
         loader.cancel()
+        saverLoader.cancel()
         worker.shutdown()
+        artWorker.shutdownNow()
     }
 
     /** Home was pressed while Home was already open. */
@@ -140,7 +172,11 @@ class HomeActivity : Activity(), SettingsPages.Owner {
         main.removeCallbacks(switchToDeck)
         splash.hide()
         panel.hide()
+        stopSaver()
+        waitForSaver()
+        leaveRow()
         dock.reset()
+        syncRow()
     }
 
     override fun onTrimMemory(level: Int) {
@@ -150,6 +186,7 @@ class HomeActivity : Activity(), SettingsPages.Owner {
             loader.cancel()
             scene.clear()
             dock.setGlass(null)
+            watchRow.setLook(settings.look, null)
         }
     }
 
@@ -157,6 +194,12 @@ class HomeActivity : Activity(), SettingsPages.Owner {
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (plain) return super.onKeyDown(keyCode, event)
+        waitForSaver()
+        if (saver.isOn) {
+            // Any button brings Home back, and does nothing else. Volume still works.
+            if (event.repeatCount == 0) stopSaver()
+            return if (event.isSystem && keyCode != KeyEvent.KEYCODE_BACK) super.onKeyDown(keyCode, event) else true
+        }
         when (keyCode) {
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
@@ -183,10 +226,17 @@ class HomeActivity : Activity(), SettingsPages.Owner {
         when {
             splash.isShowing -> Unit
             panel.isShowing -> panel.key(code)
+            watchRow.isActive -> when (code) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> watchRow.move(-1)
+                KeyEvent.KEYCODE_DPAD_RIGHT -> watchRow.move(1)
+                KeyEvent.KEYCODE_DPAD_DOWN -> leaveRow()
+            }
             code == KeyEvent.KEYCODE_DPAD_LEFT -> dock.move(-1)
             code == KeyEvent.KEYCODE_DPAD_RIGHT -> dock.move(1)
             code == KeyEvent.KEYCODE_DPAD_DOWN -> dock.close()
+            code == KeyEvent.KEYCODE_DPAD_UP -> if (watchRow.enter()) dock.isActive = false
         }
+        syncRow()
     }
 
     private fun back() {
@@ -196,15 +246,18 @@ class HomeActivity : Activity(), SettingsPages.Owner {
                 splash.hide()
             }
             panel.isShowing -> pages.back()
+            watchRow.isActive -> leaveRow()
             // On the dock itself Back does nothing: there is nowhere further back than Home.
             else -> dock.close()
         }
+        syncRow()
     }
 
     private fun ok() {
         when {
             splash.isShowing -> Unit
             panel.isShowing -> panel.key(KeyEvent.KEYCODE_DPAD_CENTER)
+            watchRow.isActive -> watchRow.selected?.let(::open)
             else -> press(dock.selected)
         }
     }
@@ -214,18 +267,27 @@ class HomeActivity : Activity(), SettingsPages.Owner {
             Tile.Kind.MORE -> if (dock.isOpen) dock.close() else dock.open()
             Tile.Kind.SETTINGS -> pages.open()
             Tile.Kind.STEAM -> openDeck()
+            Tile.Kind.SAVER -> startSaver.run()
             Tile.Kind.APP -> catalog.launchIntent(tile.packageName)?.let(::start)
         }
+        syncRow()
     }
 
-    private fun start(intent: Intent) {
+    /** What the card names, or its app if that is gone. */
+    private fun open(card: WatchCard) {
+        if (watchList.intentFor(card)?.let(::start) != true) catalog.launchIntent(card.packageName)?.let(::start)
+    }
+
+    private fun start(intent: Intent): Boolean {
         try {
             startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return true
         } catch (e: ActivityNotFoundException) {
             refreshApps()
         } catch (e: SecurityException) {
             refreshApps()
         }
+        return false
     }
 
     private fun refreshApps() = catalog.refresh { found ->
@@ -261,6 +323,7 @@ class HomeActivity : Activity(), SettingsPages.Owner {
             scene.show(look, loaded)
             dock.setGlass(loaded.glass)
             dock.setLook(look)
+            watchRow.setLook(look, loaded.glass)
             if (!started) {
                 scene.stop()
                 dock.settle()
@@ -279,15 +342,85 @@ class HomeActivity : Activity(), SettingsPages.Owner {
 
     private fun arrange() {
         dock.setTiles(Arrangement.of(apps, settings.dock, settings.hidden, SettingsPages.DOCK_LIMIT))
+        syncRow()
+    }
+
+    // Keep watching
+
+    private fun refreshRows() = watchList.load { found ->
+        rows = found
+        syncRow()
+    }
+
+    /** Shows the cards of the app that is selected in the dock. */
+    private fun syncRow() {
+        watchRow.show(if (dock.isOpen) null else rows[dock.selected.key])
+        if (!watchRow.isActive) dock.isActive = true
+    }
+
+    private fun leaveRow() {
+        watchRow.leave()
+        dock.isActive = true
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        if (!plain) {
+            panel.hide()
+            refreshRows()
+        }
+    }
+
+    // The screensaver
+
+    /** Starts counting again from the last button press. */
+    private fun waitForSaver() {
+        main.removeCallbacks(startSaver)
+        val wait = settings.saverWait
+        if (wait != SaverWait.NEVER) main.postDelayed(startSaver, wait.millis)
+    }
+
+    private val startSaver: Runnable = Runnable {
+        if (started && !saver.isOn && !panel.isShowing && !splash.isShowing) {
+            saver.start()
+            nextPainting.run()
+        }
+    }
+
+    private val nextPainting: Runnable = object : Runnable {
+        override fun run() {
+            val paintings = Look.GALLERY.scenes
+            val index = settings.saverIndex.mod(paintings.size)
+            settings.saverIndex = index + 1
+            saverLoader.load(paintings[index], screenWidth) { saver.show(it.backdrop) }
+            main.postDelayed(this, Motion.SAVER_PICTURE)
+        }
+    }
+
+    private fun stopSaver() {
+        if (!saver.isOn) return
+        main.removeCallbacks(nextPainting)
+        saverLoader.cancel()
+        saver.stop()
+        showBehindSaver(true)
+    }
+
+    private fun showBehindSaver(shown: Boolean) {
+        if (!shown && !saver.isOn) return
+        for (view in arrayOf(scene, dock)) view.visibility = if (shown) View.VISIBLE else View.INVISIBLE
+        if (shown) watchRow.settle() else watchRow.visibility = View.INVISIBLE
     }
 
     // What the settings panel asks for
 
-    override fun allTiles() = (apps + Tile.STEAM + Tile.SETTINGS).sortedBy { it.label.lowercase() }
+    override fun allTiles() = (apps + Tile.OWN).sortedBy { it.label.lowercase() }
     override fun hdmiInputs() = inputs.hdmi()
     override fun lookChanged() = loadScene()
     override fun tilesChanged() = arrange()
-    override fun openTvSettings() = start(Intent(Settings.ACTION_SETTINGS))
+    override fun openTvSettings() {
+        start(Intent(Settings.ACTION_SETTINGS))
+    }
+    override fun mayReadWatchList() = watchList.isAllowed
+    override fun askForWatchList() = requestPermissions(arrayOf(WatchList.PERMISSION), 0)
 
     private companion object {
         /** Lets the splash appear before the TV starts switching. */
