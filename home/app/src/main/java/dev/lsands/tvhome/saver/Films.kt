@@ -31,6 +31,7 @@ class Films(context: Context) {
         } catch (e: IOException) {
             emptyList()
         } catch (e: JSONException) {
+            Log.w("Films", "The list of films cannot be read: ${e.message}")
             saved.delete()
             emptyList()
         }
@@ -78,6 +79,7 @@ class Films(context: Context) {
 /** Just enough of the tar format to take one file out of an archive. */
 object Tar {
     private const val BLOCK = 512
+    private const val TYPE = 156
 
     fun find(archive: ByteArray, name: String): ByteArray? {
         var at = 0
@@ -86,7 +88,9 @@ object Tar {
             val size = text(archive, at + 124, 12).trim().toLongOrNull(8) ?: return null
             val start = at + BLOCK
             if (size < 0 || start + size > archive.size) return null
-            if (entry.substringAfterLast('/') == name) return archive.copyOfRange(start, start + size.toInt())
+            // Notes about a file come before it, under the same name and with a type of their own.
+            val isFile = archive[at + TYPE] == '0'.code.toByte() || archive[at + TYPE] == 0.toByte()
+            if (isFile && entry.substringAfterLast('/') == name) return archive.copyOfRange(start, start + size.toInt())
             at = start + ((size + BLOCK - 1) / BLOCK * BLOCK).toInt()
         }
         return null

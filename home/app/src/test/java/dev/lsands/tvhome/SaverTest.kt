@@ -42,6 +42,7 @@ class SaverTest {
             val header = ByteArray(512)
             name.toByteArray().copyInto(header)
             "%011o".format(bytes.size).toByteArray().copyInto(header, 124)
+            header[156] = (if ("PaxHeader" in name) 'x' else '0').code.toByte()
             write(header)
             write(bytes.copyOf((bytes.size + 511) / 512 * 512))
         }
@@ -51,10 +52,10 @@ class SaverTest {
     @Test
     fun `one file out of an archive`() {
         val list = ByteArray(700) { 'x'.code.toByte() }
-        val archive = tar("./" to ByteArray(0), "./._entries.json" to ByteArray(3), "./entries.json" to list)
+        val archive = tar("./" to ByteArray(0), "./._entries.json" to ByteArray(3), "./PaxHeader/entries.json" to ByteArray(136), "./entries.json" to list)
         assertArrayEquals(list, Tar.find(archive, "entries.json"))
         assertNull(Tar.find(archive, "missing"))
-        assertNull(Tar.find(archive.copyOf(1700), "entries.json"))
+        assertNull(Tar.find(archive.copyOf(3200), "entries.json"))
         assertNull(Tar.find(ByteArray(0), "entries.json"))
     }
 
