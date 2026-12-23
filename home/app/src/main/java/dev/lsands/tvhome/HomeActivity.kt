@@ -42,7 +42,7 @@ import java.util.concurrent.Executors
  * Home. It owns the parts of the screen, starts and stops them, and sends each key to the one in charge.
  * The parts do not know about each other. Nothing runs while another app is in front.
  */
-class HomeActivity : Activity(), SettingsPages.Owner {
+class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
     private val main = Handler(Looper.getMainLooper())
     private lateinit var worker: ExecutorService
     private lateinit var settings: HomeSettings
@@ -60,7 +60,6 @@ class HomeActivity : Activity(), SettingsPages.Owner {
 
     private lateinit var artWorker: ExecutorService
     private lateinit var watchList: WatchList
-    private lateinit var saverLoader: SceneLoader
     private var rows: Map<String, WatchRow> = emptyMap()
 
     private var apps: List<Tile> = emptyList()
@@ -106,9 +105,6 @@ class HomeActivity : Activity(), SettingsPages.Owner {
         panel = SettingsPanel(this, type, "These choices stay on this TV.\nRunning commit ${BuildConfig.COMMIT}")
         pages = SettingsPages(settings, panel, this)
         splash = SteamSplash(this, type)
-        saver = SaverView(this)
-        saver.onCovered = { showBehindSaver(false) }
-        saverLoader = SceneLoader(assets, worker, main)
 
         // Its own thread, so a slow server holds up nothing but its own pictures.
         artWorker = Executors.newSingleThreadExecutor()
@@ -116,6 +112,7 @@ class HomeActivity : Activity(), SettingsPages.Owner {
         val size = Look.scaleFor(screenWidth) * Cards.FOCUS_SCALE
         val store = ArtStore(this, artWorker, main, (Cards.ART_WIDTH * size).toInt(), (Cards.ART_HEIGHT * size).toInt())
         watchRow = WatchRowView(this, type, store)
+        saver = SaverView(this, type, SceneLoader(assets, worker, main), artWorker, this)
 
         // One view holds the focus and Home moves its own selection, so Android never picks where it goes.
         val root = FrameLayout(this)
@@ -160,9 +157,8 @@ class HomeActivity : Activity(), SettingsPages.Owner {
         super.onDestroy()
         if (plain) return
         loader.cancel()
-        saverLoader.cancel()
         worker.shutdown()
-        artWorker.shutdownNow()
+        artWorker.shutdown()
     }
 
     /** Home was pressed while Home was already open. */
@@ -381,25 +377,16 @@ class HomeActivity : Activity(), SettingsPages.Owner {
 
     private val startSaver: Runnable = Runnable {
         if (started && !saver.isOn && !panel.isShowing && !splash.isShowing) {
-            saver.start()
-            nextPainting.run()
+            saver.start(settings.saverShow)
         }
     }
 
-    private val nextPainting: Runnable = object : Runnable {
-        override fun run() {
-            val paintings = Look.GALLERY.scenes
-            val index = settings.saverIndex.mod(paintings.size)
-            settings.saverIndex = index + 1
-            saverLoader.load(paintings[index], screenWidth) { saver.show(it.backdrop) }
-            main.postDelayed(this, Motion.SAVER_PICTURE)
-        }
-    }
+    override fun nextPainting(): Int = settings.saverIndex.also { settings.saverIndex = it + 1 }
+
+    override fun onCovered() = showBehindSaver(false)
 
     private fun stopSaver() {
         if (!saver.isOn) return
-        main.removeCallbacks(nextPainting)
-        saverLoader.cancel()
         saver.stop()
         showBehindSaver(true)
     }

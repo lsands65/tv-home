@@ -1,4 +1,5 @@
 home/.gradle/
+home/.kotlin/
 home/build/
 home/app/build/
 home/local.properties

@@ -1,13 +1,14 @@
 # TV Home
 
 A small Android TV launcher, written for one TV (Hisense 75U75N, Android 12). Kotlin and Android's own views, no
-other libraries, no background service. Its two permissions are reading the TV's watch list and fetching the pictures on it. It installs beside the current launcher and replaces nothing
+other libraries, no background service. Its two permissions are reading the TV's watch list and the internet, for the pictures on it
+and the aerial films. It installs beside the current launcher and replaces nothing
 until it is chosen as Home.
 
 - **Two looks:** Scenic (the clock stands behind the mountains, glass dock) and Gallery (paintings).
 - **More apps** takes the dock's place and gives it back.
 - **Keep watching** shows the selected app's cards above the dock, from the TV's own watch list.
-- **Screensaver** shows paintings, after a wait or from its tile in More apps.
+- **Screensaver** shows paintings, Apple's aerial films or both, after a wait or from its tile in More apps.
 - **Steam Deck tile** switches the TV to the Deck's HDMI input.
 
 ## Where things live

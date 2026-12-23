@@ -93,8 +93,12 @@ tasks.register('installOnTv') {
             said
         }
         run('connect', target)
+        // Installing closes TV Home. If someone is on it, it is opened again, or the TV falls back to another launcher.
+        def inFront = run('-s', target, 'shell', 'dumpsys', 'activity', 'activities').readLines()
+                .any { it.contains('ResumedActivity') && it.contains('dev.lsands.tvhome/') }
         // -g allows the watch list without asking on the TV.
         run('-s', target, 'install', '-r', '-g', layout.buildDirectory.file('outputs/apk/release/app-release.apk').get().asFile.path)
+        if (inFront) run('-s', target, 'shell', 'am', 'start', '-n', 'dev.lsands.tvhome/.HomeActivity')
         println "Installed ${commitLabel()} on $target. Settings on the TV are unchanged."
     }
 }

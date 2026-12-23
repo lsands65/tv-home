@@ -3,6 +3,7 @@ package dev.lsands.tvhome.settings
 import dev.lsands.tvhome.data.HdmiInput
 import dev.lsands.tvhome.looks.Look
 import dev.lsands.tvhome.scene.BackgroundChange
+import dev.lsands.tvhome.saver.SaverShow
 import dev.lsands.tvhome.saver.SaverWait
 import dev.lsands.tvhome.tiles.Tile
 
@@ -69,6 +70,10 @@ class SettingsPages(
                 settings.saverWait = SaverWait.entries.cycle(settings.saverWait, step(it))
                 showMain(SAVER)
             },
+            Row(SAVER_SHOW, settings.saverShow.label) {
+                settings.saverShow = SaverShow.entries.cycle(settings.saverShow, step(it))
+                showMain(SAVER_SHOW)
+            },
             Row(STEAM_INPUT, inputs.firstOrNull { it.id == settings.steamInput }?.label ?: if (inputs.isEmpty()) "None found" else "Choose") {
                 chooseInput(step(it))
                 showMain(STEAM_INPUT)
@@ -132,6 +137,7 @@ class SettingsPages(
         const val DOCK_LIMIT = dev.lsands.tvhome.looks.Tiles.MAX_IN_ROW - 1
         private const val CHANGE = "Change background"
         private const val SAVER = "Start screensaver"
+        private const val SAVER_SHOW = "Screensaver shows"
         private const val STEAM_INPUT = "Steam Deck input"
     }
 }

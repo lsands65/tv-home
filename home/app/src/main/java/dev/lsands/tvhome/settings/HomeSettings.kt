@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import dev.lsands.tvhome.looks.Look
 import dev.lsands.tvhome.scene.BackgroundChange
+import dev.lsands.tvhome.saver.SaverShow
 import dev.lsands.tvhome.saver.SaverWait
 import dev.lsands.tvhome.tiles.Tile
 
@@ -39,6 +40,10 @@ class HomeSettings(context: Context) {
     var saverWait: SaverWait
         get() = SaverWait.entries.firstOrNull { it.name == saved.getString("saver_wait", null) } ?: SaverWait.MINUTE
         set(value) = saved.edit().putString("saver_wait", value.name).apply()
+
+    var saverShow: SaverShow
+        get() = SaverShow.entries.firstOrNull { it.name == saved.getString("saver_show", null) } ?: SaverShow.PAINTINGS
+        set(value) = saved.edit().putString("saver_show", value.name).apply()
 
     /** Which painting the screensaver shows next. */
     var saverIndex: Int
