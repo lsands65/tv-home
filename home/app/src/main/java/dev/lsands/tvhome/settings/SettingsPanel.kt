@@ -64,7 +64,7 @@ class SettingsPanel(context: Context, private val type: Type, footer: String) : 
         this.rows = rows
         while (list.childCount > rows.size) list.removeViewAt(list.childCount - 1)
         while (list.childCount < rows.size) {
-            list.addView(RowView(), LinearLayout.LayoutParams(MATCH, px(88f)).apply { bottomMargin = px(10f) })
+            list.addView(RowView(), LinearLayout.LayoutParams(MATCH, px(ROW)).apply { bottomMargin = px(ROW_GAP) })
         }
         this.selected = selected.coerceIn(0, maxOf(0, rows.size - 1))
         paint()
@@ -102,7 +102,7 @@ class SettingsPanel(context: Context, private val type: Type, footer: String) : 
 
     private fun paint() {
         rows.forEachIndexed { i, row -> (list.getChildAt(i) as RowView).show(row, i == selected) }
-        val row = px(98f)
+        val row = px(ROW) + px(ROW_GAP)
         // After layout, so the first showing of a page can scroll too.
         scroller.post {
             val top = selected * row
@@ -148,6 +148,8 @@ class SettingsPanel(context: Context, private val type: Type, footer: String) : 
     companion object {
         /** What [Row.change] gets when OK is pressed, as opposed to Left (-1) and Right (1). */
         const val OK = 0
+        private const val ROW = 80f
+        private const val ROW_GAP = 8f
         private const val MATCH = LinearLayout.LayoutParams.MATCH_PARENT
     }
 }

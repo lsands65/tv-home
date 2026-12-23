@@ -36,9 +36,8 @@
         android:banner="@drawable/banner"
         android:icon="@drawable/icon"
         android:label="@string/app_name"
-        android:theme="@style/Home"
-        android:usesCleartextTraffic="true">
-        <!-- Plain http, because a media server in the house names its pictures that way. -->
+        android:networkSecurityConfig="@xml/network"
+        android:theme="@style/Home">
 
         <activity
             android:name=".HomeActivity"
