@@ -78,6 +78,9 @@ object Tiles {
     const val FOCUS_SCALE = 1.14f
     const val RING = 5f
 
+    /** Dark space between a tile and its ring, so the ring shows around white tiles too. */
+    const val RING_GAP = 5f
+
     /** Room around a tile for its ring and shadow. Nothing may be drawn outside it. */
     const val MARGIN = 56f
 
@@ -150,6 +153,7 @@ object Ink {
     const val PANEL_SHADE = 0x8005070D.toInt()
     const val ON_WHITE = 0xFF131722.toInt()
     const val ON_WHITE_SOFT = 0xFF3C4457.toInt()
+    const val RING_GAP = 0xFF131722.toInt()
     const val CARD = 0xDB2C1E14.toInt()
     const val CARD_EMPTY = 0x28FFFFFF
     const val CARD_DETAIL = 0xDBFFFFFF.toInt()

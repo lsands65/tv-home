@@ -1,5 +1,6 @@
 package dev.lsands.tvhome
 
+import dev.lsands.tvhome.watch.Lines
 import dev.lsands.tvhome.watch.Program
 import dev.lsands.tvhome.watch.RowState
 import dev.lsands.tvhome.watch.WatchRows
@@ -43,6 +44,16 @@ class WatchTest {
         assertEquals(.25f, card(Program("a", "Film", position = 25, duration = 100)).progress, 0f)
         assertEquals(1f, card(Program("a", "Film", position = 250, duration = 100)).progress, 0f)
         assertEquals(0f, card(Program("a", "Film", position = 25)).progress, 0f)
+    }
+
+    @Test
+    fun `long titles take two lines and then stop`() {
+        fun wrap(text: String) = Lines.wrap(text) { it.length <= 10 }
+        assertEquals(listOf("Short"), wrap("Short"))
+        assertEquals(listOf("One two", "three four"), wrap("One two three four"))
+        assertEquals(listOf("One two", "three fou…"), wrap("One two three four five"))
+        assertEquals(listOf("Incompreh…"), wrap("Incomprehensible title"))
+        assertEquals("", Lines.cut("") { true })
     }
 
     @Test

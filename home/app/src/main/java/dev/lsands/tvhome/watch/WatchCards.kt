@@ -65,6 +65,26 @@ object WatchRows {
     }
 }
 
+object Lines {
+    /** [text] over at most two lines that [fits] says fit. What is left over is cut with an ellipsis. */
+    fun wrap(text: String, fits: (String) -> Boolean): List<String> {
+        if (fits(text)) return listOf(text)
+        val words = text.split(' ')
+        var count = 0
+        while (count < words.size && fits(words.take(count + 1).joinToString(" "))) count++
+        // A first word that is too long on its own is cut, and there is no second line.
+        if (count == 0) return listOf(cut(text, fits))
+        return listOf(words.take(count).joinToString(" "), cut(words.drop(count).joinToString(" "), fits))
+    }
+
+    fun cut(text: String, fits: (String) -> Boolean): String {
+        if (fits(text)) return text
+        var end = text.length
+        while (end > 0 && !fits(text.take(end).trimEnd() + "…")) end--
+        return text.take(end).trimEnd() + "…"
+    }
+}
+
 /** Which card is selected and which are in view. */
 class RowState(private val inView: Int) {
     var count = 0

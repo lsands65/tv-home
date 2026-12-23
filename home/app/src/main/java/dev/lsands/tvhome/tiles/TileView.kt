@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.view.View
 import dev.lsands.tvhome.dock.Pose
+import dev.lsands.tvhome.looks.Ink
 import dev.lsands.tvhome.looks.Look
 import dev.lsands.tvhome.looks.Tiles
 
@@ -71,13 +72,20 @@ class TileView(context: Context, private val art: TileArt) : View(context) {
             picture.alpha = (focus * 255).toInt()
             canvas.drawBitmap(art.focusShadow, 0f, 0f, picture)
             shape.alpha = (focus * 255).toInt()
-            val ring = Tiles.RING * s
-            val radius = Tiles.RADIUS * s + ring
-            canvas.drawRoundRect(face.left - ring, face.top - ring, face.right + ring, face.bottom + ring, radius, radius, shape)
+            drawFrame(canvas, (Tiles.RING_GAP + Tiles.RING) * s)
+            shape.color = Ink.RING_GAP
+            shape.alpha = (focus * 255).toInt()
+            drawFrame(canvas, Tiles.RING_GAP * s)
+            shape.color = Color.WHITE
         }
         picture.alpha = 255
         art.iconFor(tile)?.let { canvas.drawBitmap(it, null, face, picture) }
         if (tile.kind == Tile.Kind.MORE) drawGlyph(canvas)
+    }
+
+    private fun drawFrame(canvas: Canvas, out: Float) {
+        val radius = Tiles.RADIUS * s + out
+        canvas.drawRoundRect(face.left - out, face.top - out, face.right + out, face.bottom + out, radius, radius, shape)
     }
 
     private fun drawGlyph(canvas: Canvas) {

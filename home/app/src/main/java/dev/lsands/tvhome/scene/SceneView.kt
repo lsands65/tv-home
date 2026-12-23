@@ -114,6 +114,7 @@ class SceneView(context: Context, private val type: Type) : View(context) {
             drawGlassClock(canvas, before, now, shown, s)
             before?.loaded?.cutout?.let { drawPicture(canvas, it, 1f - shown) }
             now.loaded.cutout?.let { drawPicture(canvas, it, shown) }
+            if (now.loaded.cutout != null) drawColonInFront(canvas, before, now, shown, s)
         }
         canvas.drawRect(0f, height - look.scrim.height * s, width.toFloat(), height.toFloat(), scrim)
         drawDate(canvas, s)
@@ -147,6 +148,18 @@ class SceneView(context: Context, private val type: Type) : View(context) {
         clock.alpha = 255
         canvas.drawText(time, x, y, clock)
         clock.shader = null
+    }
+
+    /** The digits stand behind the mountains, but a hill over half the colon makes it look like a full stop. */
+    private fun drawColonInFront(canvas: Canvas, before: Drawn?, now: Drawn, shown: Float, s: Float) {
+        val colon = time.indexOf(':')
+        if (colon < 0) return
+        val left = width / 2f - clock.measureText(time) / 2 + clock.measureText(time.substring(0, colon))
+        canvas.save()
+        canvas.clipRect(left, CLOCK_TOP * s, left + clock.measureText(":"), (CLOCK_TOP + CLOCK_HEIGHT) * s)
+        // It is drawn over itself, so only where the scenery covered it does anything change much.
+        drawGlassClock(canvas, before, now, shown, s)
+        canvas.restore()
     }
 
     private fun drawPlainClock(canvas: Canvas, s: Float) {

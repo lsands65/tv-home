@@ -11,7 +11,6 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
 import android.text.TextPaint
-import android.text.TextUtils
 import android.view.View
 import dev.lsands.tvhome.looks.Cards
 import dev.lsands.tvhome.looks.Ink
@@ -33,17 +32,17 @@ class CardView(context: Context, type: Type) : View(context) {
     private val picture = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val title = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = type.medium
-        textSize = 30f * s
+        textSize = 27f * s
         color = Color.WHITE
     }
     private val detail = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = type.regular
-        textSize = 25f * s
+        textSize = 24f * s
         color = Ink.CARD_DETAIL
     }
 
     private var card: WatchCard? = null
-    private var titleLine = ""
+    private var titleLines = emptyList<String>()
     private var detailLine = ""
 
     /** 0 to 1: how selected it is. */
@@ -61,8 +60,8 @@ class CardView(context: Context, type: Type) : View(context) {
         this.card = card
         picture.shader = null
         val room = Cards.TEXT_WIDTH * s
-        titleLine = TextUtils.ellipsize(card.title, title, room, TextUtils.TruncateAt.END).toString()
-        detailLine = TextUtils.ellipsize(card.detail, detail, room, TextUtils.TruncateAt.END).toString()
+        titleLines = Lines.wrap(card.title) { title.measureText(it) <= room }
+        detailLine = Lines.cut(card.detail) { detail.measureText(it) <= room }
         contentDescription = "${card.title} ${card.detail}"
         invalidate()
     }
@@ -140,16 +139,18 @@ class CardView(context: Context, type: Type) : View(context) {
         val hasDetail = detailLine.isNotEmpty()
         val hasBar = card.progress > 0f
         // The lines sit together in the middle of the card, whichever of them there are.
-        val high = 36f + (if (hasDetail) 36f else 0f) + (if (hasBar) 20f else 0f)
+        val high = 33f * titleLines.size + (if (hasDetail) 31f else 0f) + (if (hasBar) 14f else 0f)
         var y = body.top + (Cards.HEIGHT - high) / 2 * s
-        canvas.drawText(titleLine, left, y + 28f * s, title)
-        y += 36f * s
+        for (line in titleLines) {
+            canvas.drawText(line, left, y + 25f * s, title)
+            y += 33f * s
+        }
         if (hasDetail) {
-            canvas.drawText(detailLine, left, y + 28f * s, detail)
-            y += 36f * s
+            canvas.drawText(detailLine, left, y + 23f * s, detail)
+            y += 31f * s
         }
         if (hasBar) {
-            val top = y + 14f * s
+            val top = y + 8f * s
             val right = left + Cards.TEXT_WIDTH * s
             shape.color = Ink.BAR
             canvas.drawRoundRect(left, top, right, top + 6f * s, 3f * s, 3f * s, shape)
