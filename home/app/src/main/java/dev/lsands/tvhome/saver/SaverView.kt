@@ -13,12 +13,15 @@ import android.widget.TextView
 import dev.lsands.tvhome.looks.Look
 import dev.lsands.tvhome.looks.Motion
 import dev.lsands.tvhome.looks.Type
+import dev.lsands.tvhome.photos.PhotoLoader
+import dev.lsands.tvhome.photos.Photos
 import dev.lsands.tvhome.scene.SceneLoader
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executor
 
 /**
- * The screensaver: paintings, aerial films or both in turn. Films play on their own layer at the back, and the
+ * The screensaver: paintings, aerial films, photos or all of them in turn. Films play on their own layer at the back, and the
  * pictures in front of it fade away to show them.
  */
 class SaverView(
@@ -26,6 +29,7 @@ class SaverView(
     type: Type,
     private val loader: SceneLoader,
     private val worker: Executor,
+    private val photos: Photos,
     private val owner: Owner,
 ) : FrameLayout(context), SurfaceHolder.Callback {
     interface Owner {
@@ -50,11 +54,16 @@ class SaverView(
     private val source = Films(context)
     private var films: List<Film> = emptyList()
     private var film = 0
-    private var turns = SaverTurns(SaverShow.PAINTINGS)
+    private var turns = SaverTurns(SaverShow.PAINTINGS, false)
+    private val photoLoader = resources.displayMetrics.let { PhotoLoader(it.widthPixels, it.heightPixels) }
+
+    /** In a new order each time the screensaver starts. */
+    private var album: List<File> = emptyList()
+    private var photo = 0
 
     private var playing: Playing? = null
 
-    /** Counts tries at showing a film, so that late news about an earlier one is ignored. */
+    /** Counts tries at showing a film or a photo, so that late news about an earlier one is ignored. */
     private var attempt = 0
     private var wantsSurface = false
 
@@ -78,7 +87,8 @@ class SaverView(
     fun start(show: SaverShow) {
         if (isOn) return
         isOn = true
-        turns = SaverTurns(show)
+        album = photos.files().shuffled()
+        turns = SaverTurns(show, album.isNotEmpty())
         visibility = VISIBLE
         next.run()
     }
@@ -95,7 +105,13 @@ class SaverView(
     }
 
     private val next = Runnable {
-        if (isOn) if (turns.filmIsNext()) startFilm() else showPainting()
+        if (isOn) {
+            when (turns.next()) {
+                SaverKind.PAINTING -> showPainting()
+                SaverKind.FILM -> startFilm()
+                SaverKind.PHOTO -> showPhoto()
+            }
+        }
     }
 
     private fun showPainting() {
@@ -104,6 +120,23 @@ class SaverView(
             if (isOn) pictures.showPicture(loaded.backdrop) { covered() }
         }
         postDelayed(next, Motion.SAVER_PICTURE)
+    }
+
+    private fun showPhoto() {
+        val mine = ++attempt
+        val file = album[photo++ % album.size]
+        worker.execute {
+            val picture = photoLoader.load(file)
+            post {
+                if (mine != attempt) return@post
+                if (picture == null) {
+                    showPainting()
+                } else {
+                    pictures.showPicture(picture) { covered() }
+                    postDelayed(next, Motion.SAVER_PICTURE)
+                }
+            }
+        }
     }
 
     private fun covered() {

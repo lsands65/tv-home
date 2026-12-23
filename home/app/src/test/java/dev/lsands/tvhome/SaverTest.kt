@@ -1,5 +1,8 @@
 package dev.lsands.tvhome
 
+import dev.lsands.tvhome.saver.SaverKind.FILM
+import dev.lsands.tvhome.saver.SaverKind.PAINTING
+import dev.lsands.tvhome.saver.SaverKind.PHOTO
 import dev.lsands.tvhome.saver.SaverShow
 import dev.lsands.tvhome.saver.SaverTurns
 import dev.lsands.tvhome.saver.Tar
@@ -17,24 +20,37 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
 class SaverTest {
-    private fun next(turns: SaverTurns, count: Int) = List(count) { turns.filmIsNext() }
+    private fun next(turns: SaverTurns, count: Int) = List(count) { turns.next() }
 
     @Test
-    fun `paintings, films, or each in turn`() {
-        assertEquals(listOf(false, false), next(SaverTurns(SaverShow.PAINTINGS), 2))
-        assertEquals(listOf(true, true), next(SaverTurns(SaverShow.FILMS), 2))
-        assertEquals(listOf(true, false, true, false), next(SaverTurns(SaverShow.BOTH), 4))
+    fun `one kind, or all in turn`() {
+        assertEquals(listOf(PAINTING, PAINTING), next(SaverTurns(SaverShow.PAINTINGS, true), 2))
+        assertEquals(listOf(FILM, FILM), next(SaverTurns(SaverShow.FILMS, true), 2))
+        assertEquals(listOf(PHOTO, PHOTO), next(SaverTurns(SaverShow.PHOTOS, true), 2))
+        assertEquals(listOf(FILM, PHOTO, PAINTING, FILM), next(SaverTurns(SaverShow.EVERYTHING, true), 4))
     }
 
     @Test
-    fun `without films there are paintings`() {
-        val turns = SaverTurns(SaverShow.FILMS)
+    fun `without photos there are paintings`() {
+        assertEquals(listOf(PAINTING, PAINTING), next(SaverTurns(SaverShow.PHOTOS, false), 2))
+        assertEquals(listOf(FILM, PAINTING, FILM), next(SaverTurns(SaverShow.EVERYTHING, false), 3))
+    }
+
+    @Test
+    fun `films that keep failing are left out`() {
+        val turns = SaverTurns(SaverShow.FILMS, true)
         repeat(2) { turns.filmFailed() }
         turns.filmPlayed()
         repeat(2) { turns.filmFailed() }
-        assertEquals(listOf(true), next(turns, 1))
+        assertEquals(FILM, turns.next())
         turns.filmFailed()
-        assertEquals(listOf(false, false), next(turns, 2))
+        assertEquals(listOf(PAINTING, PAINTING), next(turns, 2))
+
+        val all = SaverTurns(SaverShow.EVERYTHING, true)
+        repeat(2) { all.filmFailed() }
+        assertEquals(FILM, all.next())
+        all.filmFailed()
+        assertEquals(listOf(PHOTO, PAINTING, PHOTO), next(all, 3))
     }
 
     private fun tar(vararg files: Pair<String, ByteArray>) = ByteArrayOutputStream().apply {

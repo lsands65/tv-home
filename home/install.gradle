@@ -98,7 +98,13 @@ tasks.register('installOnTv') {
                 .any { it.contains('ResumedActivity') && it.contains('dev.lsands.tvhome/') }
         // -g allows the watch list without asking on the TV.
         run('-s', target, 'install', '-r', '-g', layout.buildDirectory.file('outputs/apk/release/app-release.apk').get().asFile.path)
-        if (inFront) run('-s', target, 'shell', 'am', 'start', '-n', 'dev.lsands.tvhome/.HomeActivity')
+        if (inFront) {
+            def home = run('-s', target, 'shell', 'cmd', 'package', 'resolve-activity', '--brief',
+                    '-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.HOME')
+            // The Home button, because am start would open a second copy beside the one that button opens.
+            if (home.contains('dev.lsands.tvhome/')) run('-s', target, 'shell', 'input', 'keyevent', 'KEYCODE_HOME')
+            else run('-s', target, 'shell', 'am', 'start', '-n', 'dev.lsands.tvhome/.HomeActivity')
+        }
         println "Installed ${commitLabel()} on $target. Settings on the TV are unchanged."
     }
 }

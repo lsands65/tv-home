@@ -8,34 +8,37 @@ enum class SaverWait(val label: String, val millis: Long) {
     NEVER("Never", 0),
 }
 
-enum class SaverShow(val label: String) {
-    PAINTINGS("Paintings"),
-    FILMS("Aerial films"),
-    BOTH("Both"),
+enum class SaverShow(val label: String, internal vararg val kinds: SaverKind) {
+    PAINTINGS("Paintings", SaverKind.PAINTING),
+    FILMS("Aerial films", SaverKind.FILM),
+    PHOTOS("Your photos", SaverKind.PHOTO),
+    EVERYTHING("Everything", SaverKind.FILM, SaverKind.PHOTO, SaverKind.PAINTING),
 }
 
-/** Whether a painting or a film is next. */
-class SaverTurns(private val show: SaverShow) {
-    private var failures = 0
-    private var filmWasLast = false
+enum class SaverKind { PAINTING, FILM, PHOTO }
 
-    fun filmIsNext(): Boolean {
-        val film = failures < ENOUGH_FAILURES && when (show) {
-            SaverShow.PAINTINGS -> false
-            SaverShow.FILMS -> true
-            SaverShow.BOTH -> !filmWasLast
-        }
-        filmWasLast = film
-        return film
+/** What comes next. What cannot be shown is left out, and paintings, which always can, take the place of nothing. */
+class SaverTurns(show: SaverShow, hasPhotos: Boolean) {
+    private val kinds = show.kinds.filterTo(mutableListOf()) { it != SaverKind.PHOTO || hasPhotos }
+    private var last: SaverKind? = null
+    private var failures = 0
+
+    fun next(): SaverKind {
+        val next = if (kinds.isEmpty()) SaverKind.PAINTING else kinds[(kinds.indexOf(last) + 1) % kinds.size]
+        last = next
+        return next
     }
 
     fun filmPlayed() {
         failures = 0
     }
 
-    /** After a few in a row there are only paintings, until the screensaver starts again. */
+    /** After a few in a row there are no more films, until the screensaver starts again. */
     fun filmFailed() {
-        failures++
+        if (++failures < ENOUGH_FAILURES) return
+        // The kind before it, so that the turn goes on to the one after it.
+        last = kinds.getOrNull(kinds.indexOf(SaverKind.FILM) - 1)
+        kinds -= SaverKind.FILM
     }
 
     private companion object {

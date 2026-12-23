@@ -15,12 +15,14 @@ import dev.lsands.tvhome.looks.Ink
 import dev.lsands.tvhome.looks.Look
 import dev.lsands.tvhome.looks.Motion
 import dev.lsands.tvhome.looks.Type
+import dev.lsands.tvhome.photos.QrCode
 
 /** The panel on the right. It shows a page of [Row]s; what the rows are and do is [SettingsPages]' business. */
 class SettingsPanel(context: Context, private val type: Type, footer: String) : FrameLayout(context) {
     private val s = Look.scaleFor(resources.displayMetrics.widthPixels)
     private val title = text(52f, type.regular)
     private val hint = text(25f, type.regular).apply { setTextColor(Ink.SOFT) }
+    private val code = QrView(context).apply { visibility = GONE }
     private val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private val scroller = ScrollView(context).apply {
         isVerticalScrollBarEnabled = false
@@ -40,8 +42,10 @@ class SettingsPanel(context: Context, private val type: Type, footer: String) : 
         visibility = GONE
         title.setPadding(px(28f), 0, px(28f), 0)
         hint.setPadding(px(28f), px(10f), px(28f), 0)
+        hint.setLineSpacing(px(6f).toFloat(), 1f)
         sheet.addView(title)
         sheet.addView(hint)
+        sheet.addView(code, LinearLayout.LayoutParams(px(400f), px(400f)).apply { topMargin = px(36f); marginStart = px(28f) })
         sheet.addView(scroller, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { topMargin = px(30f); bottomMargin = px(24f) })
         sheet.addView(
             text(25f, type.regular).apply {
@@ -56,8 +60,9 @@ class SettingsPanel(context: Context, private val type: Type, footer: String) : 
 
     val isShowing get() = visibility == VISIBLE
 
-    /** Shows a page. [selected] is the line to start on. */
-    fun show(title: String, hint: String, rows: List<Row>, selected: Int) {
+    /** Shows a page. [selected] is the line to start on, and [code] is for a phone to scan. */
+    fun show(title: String, hint: String, rows: List<Row>, selected: Int, code: QrCode? = null) {
+        this.code.show(code)
         this.title.text = title
         this.hint.text = hint
         this.hint.visibility = if (hint.isEmpty()) GONE else VISIBLE

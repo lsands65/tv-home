@@ -20,6 +20,7 @@ import dev.lsands.tvhome.looks.Cards
 import dev.lsands.tvhome.looks.Look
 import dev.lsands.tvhome.looks.Motion
 import dev.lsands.tvhome.looks.Type
+import dev.lsands.tvhome.photos.Photos
 import dev.lsands.tvhome.saver.SaverView
 import dev.lsands.tvhome.saver.SaverWait
 import dev.lsands.tvhome.scene.SceneLoader
@@ -34,6 +35,7 @@ import dev.lsands.tvhome.tiles.TileArt
 import dev.lsands.tvhome.watch.WatchCard
 import dev.lsands.tvhome.watch.WatchRow
 import dev.lsands.tvhome.watch.WatchRowView
+import java.io.File
 import java.util.Date
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -99,11 +101,13 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         loader = SceneLoader(assets, worker, main)
         catalog = AppCatalog(this, worker, main, TileArt.iconPixels(Look.scaleFor(screenWidth)))
 
+        // Left out of the TV's backup: they stay on this TV, and would not fit in it.
+        val photos = Photos(File(noBackupFilesDir, "photos"))
         val type = Type(assets)
         scene = SceneView(this, type)
         dock = DockView(this, type)
         panel = SettingsPanel(this, type, "These choices stay on this TV.\nRunning commit ${BuildConfig.COMMIT}")
-        pages = SettingsPages(settings, panel, this)
+        pages = SettingsPages(settings, panel, photos, this)
         splash = SteamSplash(this, type)
 
         // Its own thread, so a slow server holds up nothing but its own pictures.
@@ -112,7 +116,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         val size = Look.scaleFor(screenWidth) * Cards.FOCUS_SCALE
         val store = ArtStore(this, artWorker, main, (Cards.ART_WIDTH * size).toInt(), (Cards.ART_HEIGHT * size).toInt())
         watchRow = WatchRowView(this, type, store)
-        saver = SaverView(this, type, SceneLoader(assets, worker, main), artWorker, this)
+        saver = SaverView(this, type, SceneLoader(assets, worker, main), artWorker, photos, this)
 
         // One view holds the focus and Home moves its own selection, so Android never picks where it goes.
         val root = FrameLayout(this)
@@ -150,7 +154,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         dock.settle()
         watchRow.settle()
         scene.stop()
-        panel.hide()
+        pages.close()
     }
 
     override fun onDestroy() {
@@ -167,7 +171,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         if (plain) return
         main.removeCallbacks(switchToDeck)
         splash.hide()
-        panel.hide()
+        pages.close()
         stopSaver()
         waitForSaver()
         leaveRow()
@@ -361,7 +365,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         if (!plain) {
-            panel.hide()
+            pages.close()
             refreshRows()
         }
     }
@@ -406,6 +410,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
     override fun openTvSettings() {
         start(Intent(Settings.ACTION_SETTINGS))
     }
+    override fun later(action: () -> Unit) = main.post(action).let { }
     override fun mayReadWatchList() = watchList.isAllowed
     override fun askForWatchList() = requestPermissions(arrayOf(WatchList.PERMISSION), 0)
 

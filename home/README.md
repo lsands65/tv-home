@@ -1,14 +1,16 @@
 # TV Home
 
 A small Android TV launcher, written for one TV (Hisense 75U75N, Android 12). Kotlin and Android's own views, no
-other libraries, no background service. Its two permissions are reading the TV's watch list and the internet, for the pictures on it
-and the aerial films. It installs beside the current launcher and replaces nothing
+other libraries, no background service. Its two permissions are reading the TV's watch list and the internet, for the pictures on it,
+the aerial films and adding photos. It installs beside the current launcher and replaces nothing
 until it is chosen as Home.
 
 - **Two looks:** Scenic (the clock stands behind the mountains, glass dock) and Gallery (paintings).
 - **More apps** takes the dock's place and gives it back.
 - **Keep watching** shows the selected app's cards above the dock, from the TV's own watch list.
-- **Screensaver** shows paintings, Apple's aerial films or both, after a wait or from its tile in More apps.
+- **Screensaver** shows paintings, Apple's aerial films, your own photos or all of them, after a wait or from its tile in More apps.
+- **Your photos** come from a phone: Settings, Screensaver, Your photos shows a code to scan. The page it opens is
+  on the TV itself, for the home network only, and is gone when that screen is left.
 - **Steam Deck tile** switches the TV to the Deck's HDMI input.
 
 ## Where things live
@@ -26,6 +28,7 @@ in this folder, committed, pushed and then installed.
 | `tiles/` | One tile, and which tiles go where |
 | `watch/` | The Keep watching cards |
 | `saver/` | The screensaver |
+| `photos/` | The page phones send photos to, its QR code, and fitting a photo to the screen |
 | `settings/` | The settings panel, and what the TV remembers |
 | `data/` | Installed apps, HDMI inputs, the watch list and its pictures |
 | `CrashGuard.kt`, `PlainHome.kt` | After two crashes in a minute, Home is a plain list of apps |

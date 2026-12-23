@@ -2,6 +2,9 @@ package dev.lsands.tvhome.settings
 
 import dev.lsands.tvhome.data.HdmiInput
 import dev.lsands.tvhome.looks.Look
+import dev.lsands.tvhome.photos.PhotoPage
+import dev.lsands.tvhome.photos.Photos
+import dev.lsands.tvhome.photos.QrCode
 import dev.lsands.tvhome.scene.BackgroundChange
 import dev.lsands.tvhome.saver.SaverShow
 import dev.lsands.tvhome.saver.SaverWait
@@ -11,6 +14,7 @@ import dev.lsands.tvhome.tiles.Tile
 class SettingsPages(
     private val settings: HomeSettings,
     private val panel: SettingsPanel,
+    private val photos: Photos,
     private val owner: Owner,
 ) {
     /** What the panel needs from Home. */
@@ -21,17 +25,24 @@ class SettingsPages(
         fun lookChanged()
         fun tilesChanged()
         fun openTvSettings()
+
+        /** Runs [action] on the main thread. */
+        fun later(action: () -> Unit)
         fun mayReadWatchList(): Boolean
         fun askForWatchList()
     }
 
-    private enum class Page { MAIN, DOCK, HIDDEN }
+    private enum class Page { MAIN, DOCK, HIDDEN, SAVER, PHOTOS }
 
     private var page = Page.MAIN
     private var inputs: List<HdmiInput> = emptyList()
 
     /** The Dock apps page keeps its order while it is open, so a line does not run away when it is ticked. */
     private var dockPageOrder: List<Tile> = emptyList()
+
+    /** Phones can add photos while this is there, which is as long as its page is on screen. */
+    private var photoPage: PhotoPage? = null
+    private var photoCode: QrCode? = null
 
     fun open() = openAt("Look")
 
@@ -43,12 +54,22 @@ class SettingsPages(
         showMain(name)
     }
 
+    fun close() {
+        closePhotoPage()
+        panel.hide()
+    }
+
     /** One page back. */
     fun back() {
         when (page) {
-            Page.MAIN -> panel.hide()
+            Page.MAIN -> close()
             Page.DOCK -> showMain("Dock apps")
             Page.HIDDEN -> showMain("Hidden apps")
+            Page.SAVER -> showMain(SAVER)
+            Page.PHOTOS -> {
+                closePhotoPage()
+                showSaver(PHOTOS)
+            }
         }
     }
 
@@ -66,14 +87,7 @@ class SettingsPages(
                 settings.change = BackgroundChange.entries.cycle(settings.change, step(it))
                 showMain(CHANGE)
             },
-            Row(SAVER, settings.saverWait.label) {
-                settings.saverWait = SaverWait.entries.cycle(settings.saverWait, step(it))
-                showMain(SAVER)
-            },
-            Row(SAVER_SHOW, settings.saverShow.label) {
-                settings.saverShow = SaverShow.entries.cycle(settings.saverShow, step(it))
-                showMain(SAVER_SHOW)
-            },
+            Row(SAVER, if (settings.saverWait == SaverWait.NEVER) "Never" else settings.saverShow.label) { if (it >= 0) showSaver(SAVER_WAIT) },
             Row(STEAM_INPUT, inputs.firstOrNull { it.id == settings.steamInput }?.label ?: if (inputs.isEmpty()) "None found" else "Choose") {
                 chooseInput(step(it))
                 showMain(STEAM_INPUT)
@@ -83,6 +97,59 @@ class SettingsPages(
             Row("TV settings") { if (it >= 0) owner.openTvSettings() },
         )
         panel.show("Settings", "", rows, rows.indexOfFirst { it.name == selected })
+    }
+
+    private fun showSaver(selected: String) {
+        page = Page.SAVER
+        val rows = listOf(
+            Row(SAVER_WAIT, settings.saverWait.label) {
+                settings.saverWait = SaverWait.entries.cycle(settings.saverWait, step(it))
+                showSaver(SAVER_WAIT)
+            },
+            Row(SAVER_SHOW, settings.saverShow.label) {
+                settings.saverShow = SaverShow.entries.cycle(settings.saverShow, step(it))
+                showSaver(SAVER_SHOW)
+            },
+            Row(PHOTOS, photos.files().size.toString()) { if (it >= 0) openPhotos() },
+        )
+        panel.show(SAVER, "", rows, rows.indexOfFirst { it.name == selected })
+    }
+
+    private fun openPhotos() {
+        val host = PhotoPage.homeAddress()
+        if (host != null) {
+            // It calls from its own thread, and maybe after the page was left.
+            val opened = PhotoPage(photos, host) { owner.later { if (page == Page.PHOTOS && photoPage != null) showPhotos(false) } }
+            photoPage = opened
+            photoCode = opened.open()?.let(::QrCode)
+        }
+        showPhotos(false)
+    }
+
+    private fun closePhotoPage() {
+        photoPage?.close()
+        photoPage = null
+        photoCode = null
+    }
+
+    /** [sure] is after the first press on Remove, which takes two. */
+    private fun showPhotos(sure: Boolean) {
+        page = Page.PHOTOS
+        val count = photos.files().size
+        val rows = listOfNotNull(
+            Row("Remove all photos", if (sure) "Press OK again" else "") {
+                if (it == SettingsPanel.OK && sure) photos.clear()
+                showPhotos(it == SettingsPanel.OK && !sure)
+            }.takeIf { count > 0 },
+        )
+        val news = when (count) {
+            0 -> "No photos on this TV yet."
+            1 -> "1 photo on this TV."
+            else -> "$count photos on this TV."
+        }
+        val how = if (photoCode == null) "The TV is not on your network, so phones cannot reach it."
+        else "Scan with a phone on your Wi-Fi to add photos. The page closes when you leave this screen."
+        panel.show(PHOTOS, "$how\n$news", rows, 0, photoCode)
     }
 
     private fun chooseInput(by: Int) {
@@ -136,8 +203,10 @@ class SettingsPages(
         /** One less than a full row, which leaves the More apps button its place. */
         const val DOCK_LIMIT = dev.lsands.tvhome.looks.Tiles.MAX_IN_ROW - 1
         private const val CHANGE = "Change background"
-        private const val SAVER = "Start screensaver"
-        private const val SAVER_SHOW = "Screensaver shows"
+        private const val SAVER = "Screensaver"
+        private const val SAVER_WAIT = "Start"
+        private const val SAVER_SHOW = "Show"
+        private const val PHOTOS = "Your photos"
         private const val STEAM_INPUT = "Steam Deck input"
     }
 }
