@@ -3,15 +3,14 @@
 Notes for the `hengshan` board, firmware `STT2.230310.002`. The first list came from a Latin America U75; the
 75U75N notes are from a US unit (one owner, from 2026-10-22).
 
-The US set's home is the scenic living-room look (landscape, glass clock, Keep watching, a dock
-that wraps its icons). How to build it, push `themes/living-room`, and what not to disable on
-this firmware is in [the scenic home guide](../../docs/scenic-home.md).
+The list was applied to the 75U75N on 2026-10-22, from the older CleanYourTV project. To undo it, see the main
+[README](../../README.md#undo-the-tv-cleanup).
 
 ## Live TV and inputs
 
 The Live TV app is `com.vt.tv.tvcenter`, and it also plays the HDMI inputs: the launcher's Inputs menu lists
 HDMI 1 to 4, AV and Live TV, and an HDMI row opens `com.vt.tv.tvcenter/.LiveTVMainActivity` on that port. HDMI and
-Live TV give empty screenshots, as on most sets. `config.json` here sets it as `live_tv_package` and hides its tile.
+Live TV give empty screenshots, as on most sets.
 
 ## Display
 
@@ -35,13 +34,11 @@ come from the TV's IR receiver and the D-pad keeps working. Its buttons, read wi
 
 For Prime Video, Disney+ and Tubi the window policy consumes the key and `com.vt.tv.smartsense` asks launcherx
 to open the app with `com.google.global_button.ACTION_LAUNCH_APP`, addressed to launcherx, so no other app can
-answer it. `config.json` maps all five for `HomeKeyService` (`HOME_KEY_SERVICE=1`): the gear opens the quick
-settings panel and the app buttons their apps.
+answer it. The older launcher could catch all five with an accessibility helper.
 
 That costs the volume ramp. With the helper bound, holding volume steps once per press. With a CEC soundbar
 the log shows why: the accessibility filter hands volume keys to the window policy, which sends the CEC step and
-consumes them, so nothing repeats. The log and the choices are in
-[the key-repeat note](../../docs/devices/tcl-55p71b-g09-key-repeat.md). Re-enabling launcherx to answer the
+consumes them, so nothing repeats. Re-enabling launcherx to answer the
 buttons takes Home back on this firmware. The 75U75N owner kept the ramp and runs without the helper.
 
 ## Sound through a soundbar
