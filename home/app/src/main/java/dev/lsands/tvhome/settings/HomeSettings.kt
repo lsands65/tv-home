@@ -1,0 +1,58 @@
+package dev.lsands.tvhome.settings
+
+import android.content.Context
+import android.content.SharedPreferences
+import dev.lsands.tvhome.looks.Look
+import dev.lsands.tvhome.scene.BackgroundChange
+import dev.lsands.tvhome.tiles.Tile
+
+/**
+ * The choices made on the TV, kept on the TV. An update of the app leaves them alone.
+ * The values here are only what a TV starts with.
+ */
+class HomeSettings(context: Context) {
+    private val saved: SharedPreferences = context.getSharedPreferences("home", Context.MODE_PRIVATE)
+
+    var look: Look
+        get() = Look.named(saved.getString("look", null))
+        set(value) = saved.edit().putString("look", value.name).apply()
+
+    var change: BackgroundChange
+        get() = BackgroundChange.entries.firstOrNull { it.name == saved.getString("change", null) } ?: BackgroundChange.EVERY_HOUR
+        set(value) = saved.edit().putString("change", value.name).apply()
+
+    /** The keys of the dock's tiles, in order. */
+    var dock: List<String>
+        get() = saved.getString("dock", null)?.split('\n')?.filter { it.isNotEmpty() } ?: STARTING_DOCK
+        set(value) = saved.edit().putString("dock", value.joinToString("\n")).apply()
+
+    var hidden: Set<String>
+        get() = saved.getString("hidden", null)?.split('\n')?.filterTo(LinkedHashSet()) { it.isNotEmpty() } ?: STARTING_HIDDEN
+        set(value) = saved.edit().putString("hidden", value.joinToString("\n")).apply()
+
+    /** The TV input the Steam Deck is on, or null until one is chosen. */
+    var steamInput: String?
+        get() = saved.getString("steam_input", null)
+        set(value) = saved.edit().putString("steam_input", value).apply()
+
+    /** Which of the look's scenes is showing, and since when. */
+    fun sceneIndex(look: Look) = saved.getInt("scene_${look.name}", 0).mod(look.scenes.size)
+    val sceneSince get() = saved.getLong("scene_since", 0L)
+
+    fun setScene(look: Look, index: Int, now: Long) =
+        saved.edit().putInt("scene_${look.name}", index).putLong("scene_since", now).apply()
+
+    companion object {
+        val STARTING_DOCK = listOf(
+            "org.jellyfin.androidtv",
+            "com.google.android.youtube.tv",
+            "ar.tvplayer.tv",
+            Tile.STEAM.key,
+            "com.limelight",
+            Tile.SETTINGS.key,
+        )
+        val STARTING_HIDDEN = setOf(
+            "com.vt.tv.tvcenter", "com.vt.tv.singlelisten", "com.vt.tv.ai_sense", "com.spocky.projengmenu",
+        )
+    }
+}

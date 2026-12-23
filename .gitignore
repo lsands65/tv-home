@@ -5,6 +5,11 @@ launcher/.gradle/
 launcher/build/
 launcher/app/build/
 launcher/local.properties
+home/.gradle/
+home/build/
+home/app/build/
+home/local.properties
+*.jks
 # your own TV's dumps (serial, android_id, device names) stay local
 backup/
 backups/

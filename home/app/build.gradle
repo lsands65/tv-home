@@ -1,0 +1,58 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+apply from: '../install.gradle'
+
+android {
+    namespace 'dev.lsands.tvhome'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'dev.lsands.tvhome'
+        minSdk 31          // The TV runs Android 12. Nothing older is supported.
+        targetSdk 34
+        versionCode commitCount()
+        versionName '1.0'
+        buildConfigField 'String', 'COMMIT', "\"${commitLabel()}\""
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    signingConfigs {
+        home {
+            def key = homeKey()
+            if (key != null) {
+                storeFile file(key.storeFile)
+                storePassword key.password
+                keyAlias 'home'
+                keyPassword key.password
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            signingConfig signingConfigs.home
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+}
+
+// The app itself uses only Android and the Kotlin standard library.
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+}

@@ -1,0 +1,103 @@
+// Everything about getting the app onto the TV: the commit it reports, the signing key, and installOnTv.
+//
+//   gradlew installOnTv -Ptv=192.168.1.50
+//
+// installOnTv refuses to run unless every change is committed and pushed, so the TV never runs code
+// that the repo does not have.
+
+import java.security.SecureRandom
+
+def git = { String... args ->
+    def process = new ProcessBuilder(['git', *args] as List<String>).directory(rootDir).redirectErrorStream(true).start()
+    def text = process.inputStream.text.trim()
+    [ok: process.waitFor() == 0, text: text]
+}
+
+ext.commitLabel = {
+    def commit = git('rev-parse', '--short', 'HEAD')
+    if (!commit.ok) return 'unknown'
+    git('status', '--porcelain').text ? commit.text + ' + local changes' : commit.text
+}
+
+ext.commitCount = {
+    def count = git('rev-list', '--count', 'HEAD')
+    count.ok && count.text.isInteger() ? count.text.toInteger() : 1
+}
+
+// Why this code may not go on the TV yet, or null when it may.
+ext.installProblem = {
+    if (git('status', '--porcelain').text) return 'There are changes that are not committed. Commit and push them, then install.'
+    def upstream = git('rev-parse', '--abbrev-ref', '@{upstream}')
+    if (!upstream.ok) return 'This branch is not on GitHub yet. Push it, then install.'
+    def fetch = git('fetch', '--quiet')
+    if (!fetch.ok) return 'Could not reach GitHub to check that this code is pushed: ' + fetch.text
+    if (git('rev-list', '--count', '@{upstream}..HEAD').text != '0') return 'There are commits that are not pushed. Push them, then install.'
+    null
+}
+
+// The key that signs the app. It is made once, in your home folder and never in the repo. Keep a copy:
+// without it, a new build cannot update the app on the TV, only replace it and lose its settings.
+def keyFolder = new File(System.getProperty('user.home'), '.tv-home')
+def keyFile = new File(keyFolder, 'signing.jks')
+def keySecret = new File(keyFolder, 'signing.properties')
+
+ext.homeKey = {
+    if (!keySecret.isFile()) {
+        def wanted = gradle.startParameter.taskNames.any { it.toLowerCase().contains('release') || it.endsWith('installOnTv') }
+        if (!wanted) return null
+        keyFolder.mkdirs()
+        def bytes = new byte[24]
+        new SecureRandom().nextBytes(bytes)
+        def password = bytes.encodeHex().toString()
+        def windows = System.getProperty('os.name').toLowerCase().contains('windows')
+        def keytool = new File(System.getProperty('java.home'), windows ? 'bin/keytool.exe' : 'bin/keytool')
+        def make = new ProcessBuilder(keytool.path, '-genkeypair', '-keystore', keyFile.path, '-storetype', 'PKCS12',
+                '-storepass', password, '-alias', 'home', '-keyalg', 'RSA', '-keysize', '3072', '-validity', '18250',
+                '-dname', 'CN=TV Home').redirectErrorStream(true).start()
+        def said = make.inputStream.text
+        if (make.waitFor() != 0) throw new GradleException('Could not make the signing key: ' + said)
+        keySecret.text = 'password=' + password + '\n'
+        println "Made a signing key in $keyFolder. Back up that folder."
+    }
+    def saved = new Properties()
+    keySecret.withInputStream { saved.load(it) }
+    [storeFile: keyFile.path, password: saved.getProperty('password')]
+}
+
+tasks.register('checkPushed') {
+    description = 'Stops unless every change is committed and pushed.'
+    doLast {
+        def problem = installProblem()
+        if (problem != null) throw new GradleException(problem)
+    }
+}
+
+tasks.register('installOnTv') {
+    description = 'Tests, builds and installs the pushed code: gradlew installOnTv -Ptv=<tv ip>'
+    group = 'install'
+    dependsOn 'checkPushed', 'testReleaseUnitTest', 'assembleRelease'
+    doLast {
+        def tv = project.findProperty('tv')
+        if (!tv) throw new GradleException('Say which TV: gradlew installOnTv -Ptv=<tv ip>')
+        def target = tv.contains(':') ? tv : tv + ':5555'
+        def windows = System.getProperty('os.name').toLowerCase().contains('windows')
+        def sdk = System.getenv('ANDROID_HOME') ?: System.getenv('ANDROID_SDK_ROOT')
+        def bundled = sdk ? new File(sdk, 'platform-tools/' + (windows ? 'adb.exe' : 'adb')) : null
+        def adb = bundled?.isFile() ? bundled.path : 'adb'
+        def run = { String... args ->
+            def process = new ProcessBuilder([adb, *args] as List<String>).redirectErrorStream(true).start()
+            def said = process.inputStream.text.trim()
+            if (process.waitFor() != 0 || said.contains('Failure') || said.contains('failed to connect') || said.contains('cannot connect')) {
+                throw new GradleException("adb ${args.join(' ')}: $said")
+            }
+            said
+        }
+        run('connect', target)
+        run('-s', target, 'install', '-r', layout.buildDirectory.file('outputs/apk/release/app-release.apk').get().asFile.path)
+        println "Installed ${commitLabel()} on $target. Settings on the TV are unchanged."
+    }
+}
+// The check comes first, so a refusal does not cost a build.
+tasks.configureEach {
+    if (name != 'checkPushed') mustRunAfter 'checkPushed'
+}
