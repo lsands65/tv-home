@@ -1,6 +1,7 @@
 # Working on this repo
 
-TV Home is a launcher for one TV. Read [README.md](README.md) and [home/README.md](home/README.md) first.
+TV Home is a launcher for one TV. Read [README.md](README.md) and [home/README.md](home/README.md) first. To install it on
+another TV, follow [docs/install-on-another-tv.md](docs/install-on-another-tv.md).
 
 - A change to how Home looks or behaves is a change to the code in `home/`: edit, test, commit, push, then
   `installOnTv`. Never change the TV directly with `adb` instead, and never work around the check in
@@ -13,4 +14,6 @@ TV Home is a launcher for one TV. Read [README.md](README.md) and [home/README.m
 - Nothing may run while Home is not on screen. No new timer, service, library or permission without asking.
 - `dock/DockState.kt`, `dock/Pose.kt`, `tiles/Tile.kt`, `watch/WatchCards.kt` and `scene/SceneSchedule.kt` hold the
   logic, without Android views. Keep them that way and test changes to them: `./gradlew testReleaseUnitTest`.
+- Keep `docs/install-on-another-tv.md` true. A change to setup, settings, permissions, `minSdk`, the installer or anything
+  specific to one TV changes that guide in the same commit.
 - The repo is public: no signing keys, IP addresses, Wi-Fi names or account names.

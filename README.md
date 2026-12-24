@@ -5,6 +5,7 @@ A small, fast Android TV launcher, written for one TV: a Hisense 75U75N with And
 | Folder | What it is |
 |---|---|
 | [`home/`](home/README.md) | The launcher, **TV Home**. How it is built, changed and installed. |
+| [`docs/install-on-another-tv.md`](docs/install-on-another-tv.md) | **Putting TV Home on someone else's TV**, written for the assistant that does it |
 | `examples/hisense-u75-hengshan/` | [Notes on this TV](examples/hisense-u75-hengshan/README.md), and the list of its apps that were switched off |
 | `tools/` | What it takes to switch those apps on again |
 
