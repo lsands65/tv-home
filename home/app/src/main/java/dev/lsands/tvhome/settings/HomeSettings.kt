@@ -37,6 +37,11 @@ class HomeSettings(context: Context) {
         get() = saved.getString("steam_input", null)
         set(value) = saved.edit().putString("steam_input", value).apply()
 
+    /** The network address of the Steam Deck's dock, which the tile sends a wake signal to, or null to send none. */
+    var deckAddress: String?
+        get() = saved.getString("deck_address", null)
+        set(value) = saved.edit().putString("deck_address", value).apply()
+
     var saverWait: SaverWait
         get() = SaverWait.entries.firstOrNull { it.name == saved.getString("saver_wait", null) } ?: SaverWait.MINUTE
         set(value) = saved.edit().putString("saver_wait", value.name).apply()

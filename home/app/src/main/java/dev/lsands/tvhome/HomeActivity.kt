@@ -1,6 +1,7 @@
 package dev.lsands.tvhome
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.ComponentCallbacks2
 import android.content.Intent
@@ -10,11 +11,14 @@ import android.os.Looper
 import android.provider.Settings
 import android.view.KeyEvent
 import android.view.View
+import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.Toast
 import dev.lsands.tvhome.data.AppCatalog
 import dev.lsands.tvhome.data.ArtStore
 import dev.lsands.tvhome.data.TvInputs
 import dev.lsands.tvhome.data.WatchList
+import dev.lsands.tvhome.deck.WakeOnLan
 import dev.lsands.tvhome.dock.DockView
 import dev.lsands.tvhome.looks.Cards
 import dev.lsands.tvhome.looks.Look
@@ -68,6 +72,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
     private var plain = false
     private var started = false
     private var screenWidth = 0
+    private var deckDialog: AlertDialog? = null
 
     /** The clock's timer: once a minute, and only while Home is on screen. */
     private val minute = object : Runnable {
@@ -149,6 +154,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         started = false
         main.removeCallbacks(minute)
         main.removeCallbacks(switchToDeck)
+        deckDialog?.dismiss()
         stopSaver()
         main.removeCallbacks(startSaver)
         dock.settle()
@@ -304,6 +310,8 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
             pages.openAtSteamInput()
             return
         }
+        // Sent first, so the Deck is on its way up while the TV switches. It does nothing to a Deck that is awake.
+        settings.deckAddress?.let { address -> worker.execute { WakeOnLan.send(address) } }
         splash.show("Switching to ${input.label}", "Press Home on the remote to come back")
         main.postDelayed(switchToDeck, SPLASH_LEAD)
     }
@@ -407,6 +415,30 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
     override fun hdmiInputs() = inputs.hdmi()
     override fun lookChanged() = loadScene()
     override fun tilesChanged() = arrange()
+    override fun askForDeckAddress(done: () -> Unit) {
+        val field = EditText(this).apply {
+            isSingleLine = true
+            hint = "AA:BB:CC:DD:EE:FF"
+            setText(settings.deckAddress.orEmpty())
+        }
+        deckDialog = AlertDialog.Builder(this)
+            .setTitle("Steam Deck wake address")
+            .setMessage("The MAC address of the dock's network port. Leave it empty to send no wake signal.")
+            .setView(field)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ ->
+                val typed = field.text.toString()
+                val address = WakeOnLan.address(typed)
+                if (address == null && typed.isNotBlank()) {
+                    Toast.makeText(this, "That is not a MAC address", Toast.LENGTH_LONG).show()
+                } else {
+                    settings.deckAddress = address
+                    done()
+                }
+            }
+            .show()
+    }
+
     override fun openTvSettings() {
         start(Intent(Settings.ACTION_SETTINGS))
     }

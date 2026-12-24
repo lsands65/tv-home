@@ -26,6 +26,9 @@ class SettingsPages(
         fun tilesChanged()
         fun openTvSettings()
 
+        /** Asks for the Deck's network address, and calls [done] after it was saved. */
+        fun askForDeckAddress(done: () -> Unit)
+
         /** Runs [action] on the main thread. */
         fun later(action: () -> Unit)
         fun mayReadWatchList(): Boolean
@@ -91,6 +94,9 @@ class SettingsPages(
             Row(STEAM_INPUT, inputs.firstOrNull { it.id == settings.steamInput }?.label ?: if (inputs.isEmpty()) "None found" else "Choose") {
                 chooseInput(step(it))
                 showMain(STEAM_INPUT)
+            },
+            Row(DECK_ADDRESS, settings.deckAddress ?: "Not set") {
+                if (it >= 0) owner.askForDeckAddress { if (page == Page.MAIN && panel.isShowing) showMain(DECK_ADDRESS) }
             },
             // Only there until it is allowed. After that, there is nothing to choose.
             Row("Keep watching", "Allow") { if (it >= 0) owner.askForWatchList() }.takeIf { !owner.mayReadWatchList() },
@@ -208,5 +214,6 @@ class SettingsPages(
         private const val SAVER_SHOW = "Show"
         private const val PHOTOS = "Your photos"
         private const val STEAM_INPUT = "Steam Deck input"
+        private const val DECK_ADDRESS = "Steam Deck wake address"
     }
 }

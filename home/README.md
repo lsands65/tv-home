@@ -11,7 +11,8 @@ until it is chosen as Home.
 - **Screensaver** shows paintings, Apple's aerial films, your own photos or all of them, after a wait or from its tile in More apps.
 - **Your photos** come from a phone: Settings, Screensaver, Your photos shows a code to scan. The page it opens is
   on the TV itself, for the home network only, and is gone when that screen is left.
-- **Steam Deck tile** switches the TV to the Deck's HDMI input.
+- **Steam Deck tile** switches the TV to the Deck's HDMI input. With the Deck's network address set in Settings, it
+  also sends a Wake-on-LAN signal.
 
 ## Where things live
 
