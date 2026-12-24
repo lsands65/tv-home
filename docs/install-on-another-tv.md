@@ -162,6 +162,10 @@ same key, so back that folder up and never commit or share it. A build from anot
 
 ## What is specific to the first TV
 
+**The first TV is not a model for the rules above.** Its stock launcher (`com.google.android.apps.tv.launcherx`) and
+setup app were disabled earlier, during a separate cleanup its owner asked for. Another launcher was installed before
+that and still is, so that TV has a second Home app to fall back on. Do not repeat the cleanup on another TV as part of this install.
+
 For anyone adapting the code. The Kotlin files are in `home/app/src/main/java/dev/lsands/tvhome/`:
 
 | Where | What |
