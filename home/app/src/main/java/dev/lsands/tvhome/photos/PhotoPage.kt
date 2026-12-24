@@ -145,10 +145,10 @@ class PhotoPage(private val photos: Photos, private val host: InetAddress, priva
               main { max-width: 440px; margin: auto }
               h1 { font-size: 34px; font-weight: 500; margin: 0 0 8px }
               p { margin: 0; color: #c9d2de }
-              label { display: block; margin: 36px 0 24px; padding: 18px; border-radius: 18px; text-align: center;
+              label { display: block; position: relative; overflow: hidden; margin: 36px 0 24px; padding: 18px; border-radius: 18px; text-align: center;
                 font-weight: 600; color: #10161f; background: #fff }
               label:focus-within { outline: 3px solid #8fb8ff; outline-offset: 3px }
-              input { position: absolute; opacity: 0 }
+              input { position: absolute; inset: 0; width: 100%; opacity: 0 }
               .busy { opacity: .5; pointer-events: none }
             </style>
             <main>

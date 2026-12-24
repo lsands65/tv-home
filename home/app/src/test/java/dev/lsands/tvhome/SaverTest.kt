@@ -77,13 +77,47 @@ class SaverTest {
 
     @Test
     fun `a video is read in order and from any place`() {
-        val film = ByteArray(100_000) { (it * 31).toByte() }
         val requests = AtomicInteger()
+        serve(requests, most = film.size) { video ->
+            assertArrayEquals(film.copyOfRange(0, 5000), video.read(0, 5000))
+            assertArrayEquals(film.copyOfRange(5000, 9000), video.read(5000, 4000))
+            assertEquals(1, requests.get())
+            assertEquals(film.size.toLong(), video.size)
+            assertArrayEquals(film.copyOfRange(90_000, 100_000), video.read(90_000, 20_000))
+            assertArrayEquals(film.copyOfRange(9000, 9100), video.read(9000, 100))
+            assertEquals(3, requests.get())
+        }
+    }
+
+    @Test
+    fun `a video goes on after the connection breaks`() {
+        val requests = AtomicInteger()
+        serve(requests, most = 40_000) { video ->
+            assertArrayEquals(film, video.read(0, film.size))
+            assertEquals(3, requests.get())
+        }
+    }
+
+    private val film = ByteArray(100_000) { (it * 31).toByte() }
+
+    private fun WebFile.read(from: Int, length: Int): ByteArray {
+        val bytes = ByteArray(length)
+        var done = 0
+        while (done < length) {
+            val count = readAt((from + done).toLong(), bytes, done, length - done)
+            if (count < 0) return bytes.copyOf(done)
+            done += count
+        }
+        return bytes
+    }
+
+    /** [most] is how much of the film comes before the connection breaks. */
+    private fun serve(requests: AtomicInteger, most: Int, use: (WebFile) -> Unit) {
         val server = ServerSocket(0, 5, InetAddress.getByName("127.0.0.1"))
         thread(isDaemon = true) {
             while (!server.isClosed) {
                 try {
-                    server.accept().use { answer(it, film, requests) }
+                    server.accept().use { answer(it, requests, most) }
                 } catch (e: IOException) {
                     // The reader left early, or the test is over.
                 }
@@ -91,34 +125,18 @@ class SaverTest {
         }
         server.use {
             val video = WebFile("http://127.0.0.1:${server.localPort}/")
-            fun read(from: Int, length: Int): ByteArray {
-                val bytes = ByteArray(length)
-                var done = 0
-                while (done < length) {
-                    val count = video.readAt((from + done).toLong(), bytes, done, length - done)
-                    if (count < 0) return bytes.copyOf(done)
-                    done += count
-                }
-                return bytes
-            }
-            assertArrayEquals(film.copyOfRange(0, 5000), read(0, 5000))
-            assertArrayEquals(film.copyOfRange(5000, 9000), read(5000, 4000))
-            assertEquals(1, requests.get())
-            assertEquals(film.size.toLong(), video.size)
-            assertArrayEquals(film.copyOfRange(90_000, 100_000), read(90_000, 20_000))
-            assertArrayEquals(film.copyOfRange(9000, 9100), read(9000, 100))
-            assertEquals(3, requests.get())
+            use(video)
             video.close()
         }
     }
 
-    private fun answer(client: Socket, film: ByteArray, requests: AtomicInteger) {
+    private fun answer(client: Socket, requests: AtomicInteger, most: Int) {
         val lines = generateSequence(client.getInputStream().bufferedReader()::readLine).takeWhile { it.isNotEmpty() }.toList()
         val from = lines.first { it.startsWith("Range:") }.substringAfter("bytes=").removeSuffix("-").toInt()
         requests.incrementAndGet()
         val out = client.getOutputStream()
         out.write("HTTP/1.1 206 Partial Content\r\nContent-Length: ${film.size - from}\r\nConnection: close\r\n\r\n".toByteArray())
-        out.write(film, from, film.size - from)
+        out.write(film, from, minOf(most, film.size - from))
         out.flush()
     }
 }

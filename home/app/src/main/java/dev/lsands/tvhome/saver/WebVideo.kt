@@ -32,15 +32,28 @@ class WebFile(private val address: String) {
     @Volatile
     private var closed = false
 
-    /** Reads mostly run on from each other. A jump, such as to the index at the end of the file, asks again from there. */
+    /**
+     * Reads mostly run on from each other. A jump, such as to the index at the end of the file, asks again from there.
+     * So does a connection that breaks, which happens in the minutes a film takes.
+     */
     fun readAt(position: Long, buffer: ByteArray, offset: Int, count: Int): Int {
-        if (closed) throw IOException("closed")
         if (count == 0) return 0
-        if (size in 0..position) return -1
-        if (stream == null || position != at) open(position)
-        val read = stream!!.read(buffer, offset, count)
-        if (read > 0) at += read
-        return read
+        var tries = 0
+        while (true) {
+            if (closed) throw IOException("closed")
+            if (size in 0..position) return -1
+            try {
+                if (stream == null || position != at) open(position)
+                val read = stream!!.read(buffer, offset, count)
+                if (read < 0 && position < size) throw IOException("the connection ended early")
+                if (read > 0) at += read
+                return read
+            } catch (e: IOException) {
+                stream = null
+                if (closed || ++tries == TRIES) throw e
+                Thread.sleep(PAUSE * tries)
+            }
+        }
     }
 
     private fun open(position: Long) {
@@ -52,6 +65,10 @@ class WebFile(private val address: String) {
         next.setRequestProperty("Accept-Encoding", "identity")
         next.setRequestProperty("Range", "bytes=$position-")
         val code = next.responseCode
+        if (closed) {
+            next.disconnect()
+            throw IOException("closed")
+        }
         if (code != HttpURLConnection.HTTP_PARTIAL && !(code == HttpURLConnection.HTTP_OK && position == 0L)) {
             throw IOException("the server answered $code")
         }
@@ -67,5 +84,7 @@ class WebFile(private val address: String) {
 
     private companion object {
         const val TIMEOUT = 15_000
+        const val TRIES = 4
+        const val PAUSE = 500L
     }
 }
