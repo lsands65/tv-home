@@ -88,7 +88,7 @@ Set it up with the remote, under the Settings tile. These choices stay on the TV
 - **Look**, **Change background** and **Screensaver**.
 - **Steam Deck input:** the HDMI input that the Steam Deck tile opens. Any HDMI device works, but the tile keeps its
   name. Without one, leave the tile off the dock and hide it.
-- **Steam Deck wake address:** optional. The MAC address of the computer's wired network port. The tile then sends a
+- **Deck wake address:** optional. The MAC address of the computer's wired network port. The tile then sends a
   Wake-on-LAN signal before it switches. The computer must have Wake-on-LAN turned on and be on the same home network.
 - **Keep watching: Allow** is there only if the TV has not yet let TV Home read its watch list.
 

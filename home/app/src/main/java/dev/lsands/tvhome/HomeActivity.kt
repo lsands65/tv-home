@@ -422,7 +422,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
             setText(settings.deckAddress.orEmpty())
         }
         deckDialog = AlertDialog.Builder(this)
-            .setTitle("Steam Deck wake address")
+            .setTitle("Deck wake address")
             .setMessage("The MAC address of the dock's network port. Leave it empty to send no wake signal.")
             .setView(field)
             .setNegativeButton("Cancel", null)

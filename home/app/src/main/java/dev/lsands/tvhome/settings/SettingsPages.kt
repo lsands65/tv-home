@@ -214,6 +214,6 @@ class SettingsPages(
         private const val SAVER_SHOW = "Show"
         private const val PHOTOS = "Your photos"
         private const val STEAM_INPUT = "Steam Deck input"
-        private const val DECK_ADDRESS = "Steam Deck wake address"
+        private const val DECK_ADDRESS = "Deck wake address"
     }
 }
