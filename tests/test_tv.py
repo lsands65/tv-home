@@ -378,7 +378,9 @@ class Art(OnTv):
         for _ in range(12):
             if tv.selected() == "Screensaver":
                 break
-            key("DPAD_RIGHT")
+            # More apps opens on its last tile.
+            key("DPAD_LEFT")
+        self.assertEqual("Screensaver", tv.selected())
         key("DPAD_CENTER")
         until("the painting", lambda: tv.middle() == "green", 60)
         until("its name", lambda: tv.shows("Nobody, 2026"), 60)
