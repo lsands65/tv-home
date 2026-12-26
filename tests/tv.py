@@ -57,12 +57,13 @@ def in_front():
 def screen():
     """Everything visible, as (label, selected). The label is what a screen reader would say."""
     for _ in range(4):
-        shell("rm -f /sdcard/screen.xml; uiautomator dump /sdcard/screen.xml", check=False)
+        said = shell("rm -f /sdcard/screen.xml; uiautomator dump /sdcard/screen.xml 2>&1", check=False)
         text = shell("cat /sdcard/screen.xml", check=False)
         if text.startswith("<?xml"):
             nodes = ET.fromstring(text).iter("node")
-            return [(n.get("content-desc") or n.get("text"), n.get("selected") == "true") for n in nodes
+            return [(n.get("content-desc") or n.get("text"), n.get("selected") == "true" and bool(n.get("content-desc"))) for n in nodes
                     if n.get("content-desc") or n.get("text")]
+        print("Could not read the screen:", said[:300], flush=True)
         time.sleep(1)
     return []
 
@@ -72,7 +73,8 @@ def labels():
 
 
 def selected():
-    return next((label for label, on in screen() if on), None)
+    """The last one, because the settings lie over the dock, which keeps its own."""
+    return next((label for label, on in reversed(screen()) if on), None)
 
 
 def shows(part):
@@ -120,9 +122,14 @@ def go_home():
 
 
 def leave():
-    """Opens another app, as a person would."""
-    shell("am start -a android.settings.SETTINGS")
+    """Opens an app that fills the screen. The TV's own settings do not count: they can be a panel beside Home."""
+    for package in ("com.google.android.youtube.tv", "com.android.vending"):
+        if shell(f"pm list packages -e {package}"):
+            shell(f"monkey -p {package} -c android.intent.category.LEANBACK_LAUNCHER 1", check=False)
+            break
     until("another app in front", lambda: in_front() and not in_front().startswith(PACKAGE + "/"))
+    # Gone from the screen, or closed by an update already.
+    until("Home to be left", lambda: "mStopped=false" not in shell(f"dumpsys activity {PACKAGE}", check=False))
 
 
 def version():
@@ -179,7 +186,11 @@ def keep_proof(folder, name):
     folder.mkdir(parents=True, exist_ok=True)
     with open(folder / f"{name}.png", "wb") as file:
         subprocess.run([ADB, "exec-out", "screencap", "-p"], stdout=file, timeout=60)
-    (folder / f"{name}.log").write_text(adb("logcat", "-d", check=False))
+    log = adb("logcat", "-d", check=False)
+    (folder / f"{name}.log").write_text(log)
+    # The part that matters, where it can be read without downloading anything.
+    wanted = [line for line in log.splitlines() if re.search(r"Updater|AndroidRuntime|InstallerSession|ANR in|lowmemorykiller", line)]
+    print(f"--- {name}", *[line[:250] for line in wanted[-25:]], "---", sep="\n", flush=True)
 
 
 class Releases:
