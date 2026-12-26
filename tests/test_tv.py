@@ -1,0 +1,307 @@
+"""
+TV Home on an emulated TV, used with the remote: python3 -m unittest -v tests/test_tv.py, from the repo's folder.
+
+    NEW_APK     the app as it will be released
+    OLD_APK     the same code as version 1, built with -PtestUpdatesFrom=http://10.0.2.2:8787
+    STABLE_APK  the stable version people have now. Leave it out if there is none.
+"""
+
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import tv
+from tv import PACKAGE, key, until
+
+NEW = Path(os.environ["NEW_APK"])
+OLD = Path(os.environ["OLD_APK"])
+STABLE = os.environ.get("STABLE_APK")
+PROOF = Path("test-proof")
+
+
+def setUpModule():
+    tv.prepare()
+
+
+class OnTv(unittest.TestCase):
+    def run(self, result=None):
+        before = len(result.failures) + len(result.errors) if result else 0
+        super().run(result)
+        if result and len(result.failures) + len(result.errors) > before:
+            tv.keep_proof(PROOF, self._testMethodName)
+
+    def assertNoCrash(self):
+        self.assertEqual([], tv.crashes())
+
+
+class Using(OnTv):
+    """The version that is about to be released, from a first install."""
+
+    def setUp(self):
+        tv.fresh(NEW)
+
+    def tearDown(self):
+        self.assertNoCrash()
+
+    def test_home_button_comes_back_to_tv_home(self):
+        tv.leave()
+        tv.go_home()
+        self.assertTrue(tv.shows("Settings"))
+
+    def test_more_apps_opens_and_closes(self):
+        tv.dock_to("More apps")
+        key("DPAD_CENTER")
+        until("the other apps", lambda: tv.shows("Screensaver"))
+        key("BACK")
+        until("the dock", lambda: tv.shows("Steam Deck") and not tv.shows("Screensaver"))
+
+    def test_an_app_opens_from_more_apps(self):
+        tv.dock_to("More apps")
+        key("DPAD_CENTER")
+        until("the other apps", lambda: tv.shows("Screensaver"))
+        own = ("Screensaver", "Steam Deck", "More apps", "Settings")
+        for _ in range(12):
+            if tv.selected() not in own:
+                break
+            key("DPAD_LEFT")
+        else:
+            self.skipTest("This TV has no other apps")
+        key("DPAD_CENTER")
+        until("the app", lambda: not tv.in_front().startswith(PACKAGE + "/"))
+        tv.go_home()
+
+    def test_every_settings_page_opens_and_goes_back(self):
+        tv.open_settings()
+        for name, inside in (("Dock apps", "OK adds or removes"), ("Hidden apps", "OK hides"),
+                             ("Screensaver", "Your photos"), ("Updates", "Versions")):
+            with self.subTest(name):
+                tv.row(name)
+                key("DPAD_CENTER")
+                until(f"the page {name}", lambda: tv.shows(inside))
+                key("BACK")
+                until("the first page", lambda: tv.shows("Change background"))
+        key("BACK")
+        until("the panel to close", lambda: not tv.shows("Change background"))
+
+    def test_the_photo_page_opens_and_goes_back(self):
+        tv.open_settings()
+        tv.row("Screensaver")
+        key("DPAD_CENTER")
+        until("the screensaver page", lambda: tv.shows("Your photos"))
+        tv.row("Your photos")
+        key("DPAD_CENTER")
+        until("the photo page", lambda: tv.shows("No photos on this TV yet"))
+        key("BACK")
+        until("the screensaver page", lambda: tv.shows("Show"))
+
+    def test_choices_stay_after_a_restart_of_the_app(self):
+        tv.open_settings()
+        self.assertIn("Scenic", tv.row("Look"))
+        key("DPAD_CENTER")
+        until("the other look", lambda: tv.shows("Look Gallery"))
+        change = tv.row("Change background")
+        key("DPAD_RIGHT")
+        until("another pace", lambda: tv.shows("Change background") != change)
+        change = tv.shows("Change background")
+        tv.leave()
+        tv.shell(f"am force-stop {PACKAGE}")
+        tv.open_settings()
+        self.assertIn("Gallery", tv.row("Look"))
+        self.assertEqual(change, tv.row("Change background"))
+
+    def test_the_dock_can_be_changed(self):
+        tv.open_settings()
+        tv.row("Dock apps")
+        key("DPAD_CENTER")
+        until("the dock page", lambda: tv.shows("OK adds or removes"))
+        tv.row("Screensaver")
+        key("DPAD_CENTER")
+        time.sleep(1)
+        key("BACK", "BACK")
+        tv.dock_to("Screensaver")
+
+    def test_the_screensaver_starts_by_itself_and_ends(self):
+        until("the dock", lambda: tv.shows("More apps"))
+        time.sleep(75)
+        self.assertFalse(tv.shows("More apps"), "The screensaver did not start")
+        key("DPAD_LEFT")
+        until("the dock", lambda: tv.shows("More apps"))
+
+    def test_a_restart_of_the_tv_ends_in_tv_home(self):
+        tv.adb("reboot")
+        time.sleep(10)
+        tv.adb("wait-for-device", timeout=300)
+        until("the TV to start", lambda: tv.shell("getprop sys.boot_completed", check=False) == "1", 300, 3)
+        until("TV Home in front", lambda: tv.in_front().startswith(PACKAGE + "/"), 90)
+        until("the dock", lambda: tv.shows("More apps"), 60)
+
+    def test_thousands_of_random_buttons_break_nothing(self):
+        # Seeded, so a failure happens again.
+        tv.shell(f"monkey -p {PACKAGE} -s 65 --throttle 40 --pct-nav 60 --pct-majornav 40 "
+                 "--ignore-security-exceptions 3000", check=False, timeout=600)
+        self.assertNoCrash()
+        tv.go_home()
+        until("the dock", lambda: tv.shows("More apps"))
+
+    def test_checking_for_updates_never_breaks_home(self):
+        # This one asks GitHub itself, and any answer will do.
+        tv.open_updates()
+        tv.row("Check now")
+        key("DPAD_CENTER")
+        until("an answer", lambda: tv.shows("Up to date") or tv.shows("Ready") or tv.shows("Could not check"), 90)
+
+
+class CrashLoop(OnTv):
+    def crash_twice(self):
+        for _ in range(2):
+            tv.shell(f"am crash {PACKAGE}")
+            time.sleep(3)
+            key("HOME")
+            time.sleep(3)
+        until("the plain list of apps", lambda: tv.shows("Home stopped working"), 30)
+
+    def test_after_two_crashes_there_is_a_plain_list_that_can_go_back(self):
+        tv.fresh(NEW)
+        until("the dock", lambda: tv.shows("More apps"))
+        self.crash_twice()
+        key("DPAD_UP", "DPAD_CENTER")
+        until("the real Home", lambda: tv.shows("More apps"))
+
+
+class Updating(OnTv):
+    """An old version that updates itself, with nobody touching anything but the apps they use."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.releases = tv.Releases()
+        cls.new = NEW.read_bytes()
+        cls.code = tv.version_of(NEW)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.releases.server.shutdown()
+        cls.releases.server.server_close()
+
+    def setUp(self):
+        self.releases.clear()
+
+    def wait_until_ready(self):
+        tv.open_updates()
+        until("the update to be ready", lambda: tv.shows("Install now Ready"), 90)
+
+    def assertUpdated(self):
+        until("the new version", lambda: tv.version() == self.code, 90)
+        tv.go_home()
+
+    def test_it_installs_by_itself_when_home_is_left(self):
+        self.releases.put("stable", self.new, self.code)
+        tv.fresh(OLD)
+        self.assertEqual(1, tv.version())
+        # A choice made on the TV, which has to survive.
+        tv.open_settings()
+        tv.row("Look")
+        key("DPAD_CENTER")
+        until("the other look", lambda: tv.shows("Look Gallery"))
+        self.wait_until_ready()
+        self.assertEqual(1, tv.version(), "It installed while Home was on screen")
+        tv.leave()
+        until("the new version", lambda: tv.version() == self.code, 90)
+        self.assertFalse(tv.in_front().startswith(PACKAGE + "/"), "The update got in the way of the open app")
+        tv.go_home()
+        tv.open_settings()
+        self.assertIn("Gallery", tv.row("Look"))
+        self.assertNoCrash()
+
+    def test_beta_goes_only_to_a_tv_that_chose_it(self):
+        self.releases.put("beta", self.new, self.code)
+        tv.fresh(OLD)
+        tv.open_updates()
+        until("an answer", lambda: tv.shows("Up to date"), 60)
+        self.assertFalse(self.releases.fetched())
+        self.assertIn("Stable", tv.row("Versions"))
+        key("DPAD_CENTER")
+        until("the update to be ready", lambda: tv.shows("Install now Ready"), 90)
+        tv.leave()
+        self.assertUpdated()
+        tv.open_updates()
+        self.assertIn("Beta", tv.row("Versions"))
+        self.assertNoCrash()
+
+    def test_a_file_from_someone_else_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store, fake = Path(folder) / "other.jks", Path(folder) / "fake.apk"
+            subprocess.run(["keytool", "-genkeypair", "-keystore", str(store), "-storepass", "someone", "-alias", "a", "-keyalg",
+                            "RSA", "-dname", "CN=Someone else"], check=True, capture_output=True)
+            signer = sorted((tv.ANDROID / "build-tools").glob("*/apksigner"))[-1]
+            subprocess.run([str(signer), "sign", "--ks", str(store), "--ks-pass", "pass:someone", "--out", str(fake), str(NEW)],
+                           check=True, capture_output=True)
+            self.releases.put("stable", fake.read_bytes(), self.code)
+        self.refuses()
+
+    def test_a_broken_file_is_refused(self):
+        self.releases.put("stable", self.new[: len(self.new) // 2], self.code)
+        self.refuses()
+
+    def refuses(self):
+        tv.fresh(OLD)
+        self.wait_until_ready()
+        tv.leave()
+        time.sleep(15)
+        self.assertEqual(1, tv.version())
+        tv.open_updates()
+        until("the refusal", lambda: tv.shows("Did not install"))
+        self.assertNoCrash()
+
+    def test_no_network_and_nonsense_answers_change_nothing(self):
+        self.releases.files["/latest/download/latest.properties"] = b"<html>Sign in to this Wi-Fi</html>"
+        tv.fresh(OLD)
+        tv.open_updates()
+        until("an answer", lambda: tv.shows("Up to date"), 60)
+        self.releases.put("stable", self.new, self.code)
+        del self.releases.files[f"/download/v{self.code}/home.apk"]
+        tv.row("Check now")
+        key("DPAD_CENTER")
+        until("an answer", lambda: tv.shows("Could not check"), 60)
+        tv.leave()
+        tv.go_home()
+        self.assertEqual(1, tv.version())
+        self.assertNoCrash()
+
+    def test_a_version_that_keeps_crashing_is_replaced(self):
+        tv.fresh(OLD)
+        until("the dock", lambda: tv.shows("More apps"))
+        CrashLoop.crash_twice(self)
+        self.releases.put("stable", self.new, self.code)
+        tv.leave()
+        tv.go_home()
+        until("the download", self.releases.fetched, 60)
+        time.sleep(10)
+        tv.leave()
+        self.assertUpdated()
+
+
+class FromStable(OnTv):
+    """What happens on the TVs of people who have the stable version now."""
+
+    @unittest.skipUnless(STABLE, "There is no stable version yet")
+    def test_the_stable_version_takes_this_one_and_keeps_its_choices(self):
+        tv.fresh(STABLE)
+        tv.open_settings()
+        tv.row("Look")
+        key("DPAD_CENTER")
+        until("the other look", lambda: tv.shows("Look Gallery"))
+        tv.leave()
+        # Fails if this version is older, or signed with another key.
+        tv.install(NEW, "-r")
+        tv.open_settings()
+        self.assertIn("Gallery", tv.row("Look"))
+        self.assertNoCrash()
+
+
+if __name__ == "__main__":
+    unittest.main()

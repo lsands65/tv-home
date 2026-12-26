@@ -15,4 +15,6 @@ shots/
 work/
 
 __pycache__/
+test-proof/
+emulator.log
 .DS_Store

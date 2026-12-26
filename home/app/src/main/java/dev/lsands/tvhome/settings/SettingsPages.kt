@@ -9,12 +9,15 @@ import dev.lsands.tvhome.scene.BackgroundChange
 import dev.lsands.tvhome.saver.SaverShow
 import dev.lsands.tvhome.saver.SaverWait
 import dev.lsands.tvhome.tiles.Tile
+import dev.lsands.tvhome.update.Channel
+import dev.lsands.tvhome.update.Updater
 
 /** The settings themselves: which lines there are, what they say and what they change. */
 class SettingsPages(
     private val settings: HomeSettings,
     private val panel: SettingsPanel,
     private val photos: Photos,
+    private val updater: Updater,
     private val owner: Owner,
 ) {
     /** What the panel needs from Home. */
@@ -35,7 +38,7 @@ class SettingsPages(
         fun askForWatchList()
     }
 
-    private enum class Page { MAIN, DOCK, HIDDEN, SAVER, PHOTOS }
+    private enum class Page { MAIN, DOCK, HIDDEN, SAVER, PHOTOS, UPDATES }
 
     private var page = Page.MAIN
     private var inputs: List<HdmiInput> = emptyList()
@@ -69,6 +72,7 @@ class SettingsPages(
             Page.DOCK -> showMain("Dock apps")
             Page.HIDDEN -> showMain("Hidden apps")
             Page.SAVER -> showMain(SAVER)
+            Page.UPDATES -> showMain(UPDATES)
             Page.PHOTOS -> {
                 closePhotoPage()
                 showSaver(PHOTOS)
@@ -100,6 +104,7 @@ class SettingsPages(
             },
             // Only there until it is allowed. After that, there is nothing to choose.
             Row("Keep watching", "Allow") { if (it >= 0) owner.askForWatchList() }.takeIf { !owner.mayReadWatchList() },
+            Row(UPDATES, settings.channel.label) { if (it >= 0) showUpdates(0) },
             Row("TV settings") { if (it >= 0) owner.openTvSettings() },
         )
         panel.show("Settings", "", rows, rows.indexOfFirst { it.name == selected })
@@ -119,6 +124,32 @@ class SettingsPages(
             Row(PHOTOS, photos.files().size.toString()) { if (it >= 0) openPhotos() },
         )
         panel.show(SAVER, "", rows, rows.indexOfFirst { it.name == selected })
+    }
+
+    private fun showUpdates(selected: Int) {
+        page = Page.UPDATES
+        val ready = updater.isReady
+        val rows = listOf(
+            Row("Versions", settings.channel.label) {
+                settings.channel = Channel.entries.cycle(settings.channel, step(it))
+                updater.channelChanged()
+            },
+            Row(if (ready) "Install now" else "Check now", updater.status) {
+                if (it == SettingsPanel.OK) {
+                    if (ready) updater.install(true) else updater.check(true)
+                }
+            },
+        )
+        val about = when (settings.channel) {
+            Channel.STABLE -> "Finished versions only."
+            Channel.BETA -> "New versions while they are still being tested. After a change to Stable, this version stays until a newer stable one is out."
+        }
+        panel.show(UPDATES, "$about\nUpdates install by themselves when you leave Home.", rows, selected)
+    }
+
+    /** The updater has news. */
+    fun updatesChanged() {
+        if (panel.isShowing && page == Page.UPDATES) showUpdates(panel.selected)
     }
 
     private fun openPhotos() {
@@ -212,6 +243,7 @@ class SettingsPages(
         private const val SAVER = "Screensaver"
         private const val SAVER_WAIT = "Start"
         private const val SAVER_SHOW = "Show"
+        private const val UPDATES = "Updates"
         private const val PHOTOS = "Your photos"
         private const val STEAM_INPUT = "Steam Deck input"
         private const val DECK_ADDRESS = "Deck wake address"

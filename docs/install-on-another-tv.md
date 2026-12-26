@@ -14,7 +14,7 @@ be undone, as long as the TV's own launcher stays installed and enabled.
 | Android TV or Google TV, version 12 or newer (SDK 31) | `minSdk` in `home/app/build.gradle`. Older versions refuse the app. Lowering it means testing on that version. |
 | Not a Fire TV, Roku, Samsung or LG | Fire TV is not supported or tested here, and the others are not Android. |
 | Debugging over the network | The app is installed with `adb`. |
-| A computer on the same network with git, JDK 17 and the Android SDK (platform 34) | There is no ready-made APK. Gradle 8.9 does not run on JDK 25. |
+| A computer on the same network with `adb` (Android platform-tools) | Only for the first install. After that TV Home updates itself. |
 
 ## Rules
 
@@ -30,7 +30,7 @@ be undone, as long as the TV's own launcher stays installed and enabled.
 - Which apps should be on the dock, in what order (up to eight)?
 - Is a Steam Deck, console or PC connected, and to which HDMI input?
 - May TV Home become the Home button's app, once they have tried it?
-- Which computer will install updates? See [the signing key](#updates-and-the-signing-key).
+- Is it fine that new stable versions install by themselves? See [updates](#updates-and-the-signing-key).
 
 ## 2. Connect
 
@@ -61,16 +61,16 @@ Stop here if the SDK is below 31. If the device is `hengshan`, read
 
 ## 3. Install
 
-Use a full clone, not a shallow one: the app's version number is the number of commits. Set `JAVA_HOME` to JDK 17 and
-`ANDROID_HOME` to the SDK.
+Download the `.apk` of the [latest stable version](https://github.com/lsands65/tv-home/releases/latest), then:
 
 ```
-cd home
-./gradlew installOnTv -Ptv=<tv>
+adb -s <tv> install -g <the file>.apk
+adb -s <tv> shell appops set dev.lsands.tvhome REQUEST_INSTALL_PACKAGES allow
 ```
 
-On Windows, `gradlew.bat`. It tests, builds and installs, and refuses code that is not committed and pushed. An
-unchanged clone passes. For changes of your own, use a fork and push there.
+The second line lets TV Home install its own updates. Do not build it yourself: a build signed with another key never
+gets updates. If TV Home is already there and Android answers `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, it was signed with
+another key. The way on is under [updates](#updates-and-the-signing-key).
 
 ## 4. Try it before it is Home
 
@@ -90,6 +90,7 @@ Set it up with the remote, under the Settings tile. These choices stay on the TV
   name. Without one, leave the tile off the dock and hide it.
 - **Deck wake address:** optional. The MAC address of the computer's wired network port. The tile then sends a
   Wake-on-LAN signal before it switches. The computer must have Wake-on-LAN turned on and be on the same home network.
+- **Updates:** Stable, unless the owner wants to try versions that are still being tested.
 - **Keep watching: Allow** is there only if the TV has not yet let TV Home read its watch list.
 
 Check with the owner watching:
@@ -138,7 +139,7 @@ in the TV's settings, if the owner agrees.
 ## 6. Leave it tidy
 
 - Tell the owner how to go back (below), and where to set things: the Settings tile.
-- Ask whether to leave debugging on. Updates and the way back need it, but anyone allowed on that network can then ask
+- Ask whether to leave debugging on. The way back needs it and updates do not, but anyone allowed on that network can then ask
   to connect. Turning it off is safer, and it can be turned on again.
 - Learned something about a model? Add `examples/<brand and model>/README.md` with what worked and what did not, and
   no private details.
@@ -156,11 +157,16 @@ If TV Home crashes twice within a minute, it shows a plain list of apps instead,
 
 ## Updates and the signing key
 
-Update with `git pull` and the same `installOnTv` command. The choices made on the TV stay.
+TV Home finds new stable versions on GitHub and installs them when Home is left. The choices made on the TV stay. Nobody
+has to do anything, and debugging can be off. [releases.md](releases.md) has the details.
 
-The first build makes a signing key in `.tv-home` in that computer's home folder. Android accepts updates only with the
-same key, so back that folder up and never commit or share it. A build from another computer fails with
-`INSTALL_FAILED_UPDATE_INCOMPATIBLE`. The only way on is then to undo, install again and set it up again.
+The first time a new version is out, check on the TV that it arrived (the version is at the bottom of Settings) and that
+the Home button still opens TV Home. If Settings, Updates keeps saying Ready, this TV wants a person to confirm: use
+Install now there.
+
+Android accepts updates only with the key that signed the app that is there. The versions on GitHub all have the same
+one. A TV with a build from someone's own computer, with its own key, has to change over once: undo, install the file from
+GitHub, and set it up again.
 
 ## What is specific to the first TV
 
@@ -175,4 +181,4 @@ For anyone adapting the code. The Kotlin files are in `home/app/src/main/java/de
 | `settings/HomeSettings.kt` | `STARTING_DOCK` and `STARTING_HIDDEN`, which apps a new install starts with |
 | `data/TvInputs.kt` | `TV_APP`, the Hisense app that shows HDMI inputs. It is tried first, and then whatever the TV offers |
 | `tiles/Tile.kt` | The Steam Deck tile's name |
-| `home/app/build.gradle` | `minSdk 31` |
+| `home/app/build.gradle` | `minSdk 31`, and in a fork the address that updates come from |

@@ -1,6 +1,7 @@
 // Everything about getting the app onto the TV: the commit it reports, the signing key, and installOnTv.
 //
 //   gradlew installOnTv -Ptv=192.168.1.50
+//   gradlew releaseFiles -Pchannel=beta     (GitHub runs this one, see .github/workflows/build.yml)
 //
 // installOnTv refuses to run unless every change is committed and pushed, so the TV never runs code
 // that the repo does not have.
@@ -19,9 +20,16 @@ ext.commitLabel = {
     git('status', '--porcelain').text ? commit.text + ' + local changes' : commit.text
 }
 
-ext.commitCount = {
-    def count = git('rev-list', '--count', 'HEAD')
-    count.ok && count.text.isInteger() ? count.text.toInteger() : 1
+// Versions go by when the commit was made, so a merge into main is always newer than the beta it came from,
+// however it is merged. Android wants a whole number that only goes up: the minutes since 1970.
+def commitTime = {
+    def time = git('log', '-1', '--format=%ct')
+    time.ok && time.text.isLong() ? time.text.toLong() : 60L
+}
+ext.commitMinutes = { (commitTime() / 60L) as int }
+ext.commitVersion = {
+    java.time.format.DateTimeFormatter.ofPattern('yyyy.MM.dd-HHmm').withZone(java.time.ZoneOffset.UTC)
+            .format(java.time.Instant.ofEpochSecond(commitTime()))
 }
 
 // Why this code may not go on the TV yet, or null when it may.
@@ -72,6 +80,26 @@ tasks.register('checkPushed') {
     }
 }
 
+tasks.register('releaseFiles') {
+    description = 'Tests, builds and puts what a GitHub release needs in app/build/release: gradlew releaseFiles -Pchannel=<stable or beta>'
+    dependsOn 'testReleaseUnitTest', 'assembleRelease'
+    doLast {
+        def channel = project.findProperty('channel')
+        if (!(channel in ['stable', 'beta'])) throw new GradleException('Say which release: gradlew releaseFiles -Pchannel=<stable or beta>')
+        if (project.hasProperty('testUpdatesFrom')) throw new GradleException('A build for the tests is not for a release.')
+        // Every stable version has a release of its own. There is one beta release, which each new beta replaces.
+        def tag = channel == 'beta' ? 'beta-latest' : "v${commitVersion()}"
+        def folder = layout.buildDirectory.dir('release').get().asFile
+        project.delete(folder)
+        folder.mkdirs()
+        def name = "tv-home-${commitVersion()}.apk"
+        new File(folder, name).bytes = layout.buildDirectory.file('outputs/apk/release/app-release.apk').get().asFile.bytes
+        // TV Home reads this one: update/Release.kt.
+        new File(folder, 'latest.properties').text =
+                "code=${commitMinutes()}\nname=${commitVersion()}\ntag=$tag\nfile=$name\n"
+    }
+}
+
 tasks.register('installOnTv') {
     description = 'Tests, builds and installs the pushed code: gradlew installOnTv -Ptv=<tv ip>'
     group = 'install'
@@ -98,6 +126,12 @@ tasks.register('installOnTv') {
                 .any { it.contains('ResumedActivity') && it.contains('dev.lsands.tvhome/') }
         // -g allows the watch list without asking on the TV.
         run('-s', target, 'install', '-r', '-g', layout.buildDirectory.file('outputs/apk/release/app-release.apk').get().asFile.path)
+        // Lets it install its own updates. A TV that does not know this setting asks on the screen instead.
+        try {
+            run('-s', target, 'shell', 'appops', 'set', 'dev.lsands.tvhome', 'REQUEST_INSTALL_PACKAGES', 'allow')
+        } catch (GradleException e) {
+            println "Could not allow updates ahead of time: ${e.message}"
+        }
         if (inFront) {
             def home = run('-s', target, 'shell', 'cmd', 'package', 'resolve-activity', '--brief',
                     '-a', 'android.intent.action.MAIN', '-c', 'android.intent.category.HOME')

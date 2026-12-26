@@ -36,6 +36,7 @@ import dev.lsands.tvhome.settings.SettingsPanel
 import dev.lsands.tvhome.tiles.Arrangement
 import dev.lsands.tvhome.tiles.Tile
 import dev.lsands.tvhome.tiles.TileArt
+import dev.lsands.tvhome.update.Updater
 import dev.lsands.tvhome.watch.WatchCard
 import dev.lsands.tvhome.watch.WatchRow
 import dev.lsands.tvhome.watch.WatchRowView
@@ -54,6 +55,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
     private lateinit var settings: HomeSettings
     private lateinit var catalog: AppCatalog
     private lateinit var inputs: TvInputs
+    private lateinit var updater: Updater
     private lateinit var loader: SceneLoader
 
     private lateinit var scene: SceneView
@@ -80,12 +82,15 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
             val now = System.currentTimeMillis()
             scene.setTime(Date(now))
             if (turnScene(now) || scene.scene == null) loadScene()
+            updater.checkIfDue()
             main.postDelayed(this, SceneSchedule.untilNextMinute(now))
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        settings = HomeSettings(this)
+        updater = Updater(applicationContext, main, { settings.channel }) { if (!plain) pages.updatesChanged() }
         val crashes = (application as HomeApp).crashes
         if (crashes.isLooping()) {
             plain = true
@@ -101,7 +106,6 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
     private fun build() {
         screenWidth = resources.displayMetrics.widthPixels
         worker = Executors.newSingleThreadExecutor()
-        settings = HomeSettings(this)
         inputs = TvInputs(this)
         loader = SceneLoader(assets, worker, main)
         catalog = AppCatalog(this, worker, main, TileArt.iconPixels(Look.scaleFor(screenWidth)))
@@ -111,8 +115,8 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         val type = Type(assets)
         scene = SceneView(this, type)
         dock = DockView(this, type)
-        panel = SettingsPanel(this, type, "These choices stay on this TV.\nRunning commit ${BuildConfig.COMMIT}")
-        pages = SettingsPages(settings, panel, photos, this)
+        panel = SettingsPanel(this, type, "These choices stay on this TV.\nVersion ${BuildConfig.VERSION_NAME}, commit ${BuildConfig.COMMIT}")
+        pages = SettingsPages(settings, panel, photos, updater, this)
         splash = SteamSplash(this, type)
 
         // Its own thread, so a slow server holds up nothing but its own pictures.
@@ -139,7 +143,11 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
 
     override fun onStart() {
         super.onStart()
-        if (plain) return
+        if (plain) {
+            // A version that keeps crashing can still be replaced by one that does not.
+            updater.check(false)
+            return
+        }
         splash.hide()
         started = true
         minute.run()
@@ -150,7 +158,10 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
 
     override fun onStop() {
         super.onStop()
-        if (plain) return
+        if (plain) {
+            updater.homeLeft()
+            return
+        }
         started = false
         main.removeCallbacks(minute)
         main.removeCallbacks(switchToDeck)
@@ -161,6 +172,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         watchRow.settle()
         scene.stop()
         pages.close()
+        updater.homeLeft()
     }
 
     override fun onDestroy() {

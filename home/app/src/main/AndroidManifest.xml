@@ -8,6 +8,10 @@
     <uses-permission android:name="android.permission.READ_TV_LISTINGS" />
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Lets TV Home update itself, and nothing else, without a question on the screen. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
     <!-- Android 11 and newer hide other apps unless they are asked for here. -->
     <queries>
         <intent>
@@ -60,5 +64,8 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Android reports here how an update went. No other app can reach it. -->
+        <receiver android:name=".update.InstallResult" android:exported="false" />
     </application>
 </manifest>
