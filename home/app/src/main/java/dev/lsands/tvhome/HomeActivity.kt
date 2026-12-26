@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.ComponentCallbacks2
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -511,6 +512,9 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
 
     override fun openTvSettings() {
         start(Intent(Settings.ACTION_SETTINGS))
+    }
+    override fun askForUpdates() {
+        start(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
     }
     override fun later(action: () -> Unit) = main.post(action).let { }
     override fun mayReadWatchList() = watchList.isAllowed

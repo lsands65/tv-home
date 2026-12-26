@@ -34,6 +34,9 @@ class SettingsPages(
         fun tilesChanged()
         fun openTvSettings()
 
+        /** Opens the TV's own page where a person allows TV Home to install its updates. */
+        fun askForUpdates()
+
         /** Asks for the Deck's network address, and calls [done] after it was saved. */
         fun askForDeckAddress(done: () -> Unit)
 
@@ -168,7 +171,7 @@ class SettingsPages(
     private fun showUpdates(selected: Int) {
         page = Page.UPDATES
         val ready = updater.isReady
-        val rows = listOf(
+        val rows = listOfNotNull(
             Row("Versions", settings.channel.label) {
                 settings.channel = Channel.entries.cycle(settings.channel, step(it))
                 updater.channelChanged()
@@ -178,12 +181,16 @@ class SettingsPages(
                     if (ready) updater.install(true) else updater.check(true)
                 }
             },
+            // Only there until it is allowed. After that, there is nothing to choose.
+            Row("Install by themselves", "Allow") { if (it >= 0) owner.askForUpdates() }.takeIf { !updater.isAllowed },
         )
         val about = when (settings.channel) {
             Channel.STABLE -> "Finished versions only."
             Channel.BETA -> "New versions while they are still being tested. After a change to Stable, this version stays until a newer stable one is out."
         }
-        panel.show(UPDATES, "$about\nUpdates install by themselves when you leave Home.", rows, selected)
+        val how = if (updater.isAllowed) "Updates install by themselves when you leave Home."
+        else "The TV has to allow that updates install by themselves."
+        panel.show(UPDATES, "$about\n$how", rows, selected)
     }
 
     /** The updater has news. */

@@ -133,6 +133,9 @@ class Using(OnTv):
         until("the dock", lambda: tv.shows("More apps"))
 
     def test_a_restart_of_the_tv_ends_in_tv_home(self):
+        # Android takes ten seconds to write down which apps are switched off and which is Home.
+        time.sleep(15)
+        tv.shell("sync")
         tv.adb("reboot")
         time.sleep(10)
         tv.adb("wait-for-device", timeout=300)
@@ -196,6 +199,8 @@ class Updating(OnTv):
 
     def assertUpdated(self):
         until("the new version", lambda: tv.version() == self.code, 90)
+        # Android ignores the Home button for the moment in which it swaps the app. After that, one press has to do.
+        time.sleep(3)
         tv.go_home()
 
     def test_it_installs_by_itself_when_home_is_left(self):
@@ -211,10 +216,30 @@ class Updating(OnTv):
         self.assertEqual(1, tv.version(), "It installed while Home was on screen")
         tv.leave()
         until("the new version", lambda: tv.version() == self.code, 90)
+        time.sleep(3)
         self.assertFalse(tv.in_front().startswith(PACKAGE + "/"), "The update got in the way of the open app")
         tv.go_home()
         tv.open_settings()
         self.assertIn("Gallery", tv.row("Look"))
+        self.assertNoCrash()
+
+    def test_without_permission_it_waits_for_a_person(self):
+        self.releases.put("stable", self.new, self.code)
+        tv.fresh(OLD)
+        tv.allow_updates(False)
+        self.wait_until_ready()
+        tv.leave()
+        time.sleep(15)
+        self.assertEqual(1, tv.version())
+        tv.open_updates()
+        self.assertIn("Allow", tv.row("Install by themselves"))
+        key("DPAD_CENTER")
+        until("the TV's own page", lambda: not tv.in_front().startswith(PACKAGE + "/"))
+        # What the switch on that page does.
+        tv.allow_updates(True)
+        tv.go_home()
+        tv.leave()
+        self.assertUpdated()
         self.assertNoCrash()
 
     def test_beta_goes_only_to_a_tv_that_chose_it(self):
@@ -474,8 +499,10 @@ class ArtMode(OnTv):
         self.choose(("Mat border", "White"))
         self.start()
         time.sleep(3)
-        for place in ((.5, .02), (.02, .5), (.98, .5)):
-            self.assertGreater(min(tv.pixel(*place)), 200, f"There is no mat at {place}")
+        # Of 24 by 14 places: the middle of the top, the left and the right.
+        colors = tv.pixels(24, 14)
+        for place in (12, 7 * 24, 7 * 24 + 23):
+            self.assertGreater(min(colors[place]), 200, f"There is no mat at {place}")
 
     def test_pictures_for_people_to_look_at(self):
         # The paintings of the app itself, because the museum's are not to be relied on.

@@ -73,7 +73,7 @@ jobs:
           retention-days: 1
 
   tv:
-    name: On an emulated TV, Android API ${{ matrix.api }}
+    name: ${{ matrix.part.name }} on an emulated TV, Android API ${{ matrix.api }}
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -82,6 +82,12 @@ jobs:
       matrix:
         # Android 12, as on the first TV, and 14, the newest on TVs.
         api: [31, 34]
+        # Side by side, because one TV takes a quarter of an hour for all of them.
+        part:
+          - {name: Using, classes: Using}
+          - {name: Updating, classes: Updating CrashLoop FromStable}
+          - {name: Art, classes: Art}
+          - {name: Art mode, classes: ArtMode}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -106,14 +112,14 @@ jobs:
       - name: Tests
         run: |
           export NEW_APK=$(ls "$PWD"/built/release/*.apk) OLD_APK="$PWD/built/old/old.apk"
-          python3 -m unittest -v tests/test_tv.py
+          cd tests && python3 -m unittest -v $(printf 'test_tv.%s ' ${{ matrix.part.classes }})
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           # Pictures of Art mode, and of whatever failed.
-          name: pictures-${{ matrix.api }}
+          name: pictures-${{ matrix.part.name }}-${{ matrix.api }}
           path: |
-            test-proof
+            tests/test-proof
             emulator.log
 
   release:
