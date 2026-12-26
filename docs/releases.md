@@ -27,7 +27,7 @@ Settings, Updates shows how it is going, and can check or install right away.
 
 [`.github/workflows/build.yml`](../.github/workflows/build.yml) runs the unit tests, builds the app, and uses that same
 file with the remote's buttons on emulated TVs with Android 12 and 14: [`tests/test_tv.py`](../tests/test_tv.py). They cover
-Home, the dock, settings, the screensaver, paintings from the internet, a restart, crashes, random buttons, updating by itself, refusing a broken or
+Home, the dock, settings, the screensaver, Art mode, paintings from the internet, a restart, crashes, random buttons, updating by itself, refusing a broken or
 foreign file, and updating from the current stable version.
 
 An emulator has no HDMI inputs, no Steam Deck and no streaming apps, and is not anyone's real TV. Try those on a TV with

@@ -4,18 +4,19 @@ import android.graphics.Bitmap
 
 /** Something in the dock or behind More apps. [key] is what the TV's settings remember it by. */
 data class Tile(val key: String, val label: String, val kind: Kind, val icon: Bitmap? = null) {
-    enum class Kind { APP, STEAM, SETTINGS, SAVER, MORE }
+    enum class Kind { APP, STEAM, SETTINGS, SAVER, ART, MORE }
 
     /** The app's package, for [Kind.APP]. */
     val packageName get() = key
 
     companion object {
         /** Home's own tiles, apart from the More apps button. */
-        val OWN get() = listOf(STEAM, SETTINGS, SAVER)
+        val OWN get() = listOf(STEAM, SETTINGS, SAVER, ART)
 
         val STEAM = Tile("home:steam", "Steam Deck", Kind.STEAM)
         val SETTINGS = Tile("home:settings", "Settings", Kind.SETTINGS)
         val SAVER = Tile("home:screensaver", "Screensaver", Kind.SAVER)
+        val ART = Tile("home:art", "Art mode", Kind.ART)
         val MORE = Tile("home:more", "More apps", Kind.MORE)
     }
 }

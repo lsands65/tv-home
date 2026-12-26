@@ -97,12 +97,17 @@ def shows(part):
     return next((label for label in labels() if part in label), None)
 
 
-def middle():
-    """The color in the middle of the screen, as "pink", "green" or "other"."""
+def pixel(across, down):
+    """Red, green and blue at a place on the screen, given as parts of its width and height."""
     raw = subprocess.run([ADB, "exec-out", "screencap"], capture_output=True, timeout=60).stdout
     width, height = struct.unpack("<II", raw[:8])
-    at = len(raw) - width * height * 4 + (height // 2 * width + width // 2) * 4
-    red, green, blue = raw[at:at + 3]
+    at = len(raw) - width * height * 4 + (int(height * down) * width + int(width * across)) * 4
+    return tuple(raw[at:at + 3])
+
+
+def middle():
+    """The color in the middle of the screen, as "pink", "green" or "other"."""
+    red, green, blue = pixel(.5, .5)
     if red > 120 and blue > 90 and green < 90:
         return "pink"
     return "green" if green > 110 and red < 90 and blue < 100 else "other"
@@ -208,11 +213,21 @@ def open_updates():
     until("the updates page", lambda: shows("Versions"))
 
 
-def keep_proof(folder, name):
-    """A picture and the log, for a test that failed."""
+def kept_on():
+    """Whether an app on screen keeps the TV from going to sleep."""
+    return "SCREEN_BRIGHT_WAKE_LOCK" in shell("dumpsys power")
+
+
+def picture(folder, name):
+    """What the TV shows, for people to look at."""
     folder.mkdir(parents=True, exist_ok=True)
     with open(folder / f"{name}.png", "wb") as file:
         subprocess.run([ADB, "exec-out", "screencap", "-p"], stdout=file, timeout=60)
+
+
+def keep_proof(folder, name):
+    """A picture and the log, for a test that failed."""
+    picture(folder, name)
     log = adb("logcat", "-d", check=False)
     (folder / f"{name}.log").write_text(log)
     # The part that matters, where it can be read without downloading anything.

@@ -108,9 +108,10 @@ jobs:
           export NEW_APK=$(ls "$PWD"/built/release/*.apk) OLD_APK="$PWD/built/old/old.apk"
           python3 -m unittest -v tests/test_tv.py
       - uses: actions/upload-artifact@v7
-        if: failure()
+        if: always()
         with:
-          name: failed-on-${{ matrix.api }}
+          # Pictures of Art mode, and of whatever failed.
+          name: pictures-${{ matrix.api }}
           path: |
             test-proof
             emulator.log

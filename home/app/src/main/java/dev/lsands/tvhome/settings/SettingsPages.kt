@@ -1,7 +1,12 @@
 package dev.lsands.tvhome.settings
 
+import dev.lsands.tvhome.art.ArtDim
+import dev.lsands.tvhome.art.ArtPace
+import dev.lsands.tvhome.art.ArtShow
+import dev.lsands.tvhome.art.ArtStay
 import dev.lsands.tvhome.data.HdmiInput
 import dev.lsands.tvhome.looks.Look
+import dev.lsands.tvhome.looks.Mat
 import dev.lsands.tvhome.photos.PhotoPage
 import dev.lsands.tvhome.photos.Photos
 import dev.lsands.tvhome.photos.QrCode
@@ -38,7 +43,7 @@ class SettingsPages(
         fun askForWatchList()
     }
 
-    private enum class Page { MAIN, DOCK, HIDDEN, SAVER, PHOTOS, UPDATES }
+    private enum class Page { MAIN, DOCK, HIDDEN, SAVER, ART, PHOTOS, UPDATES }
 
     private var page = Page.MAIN
     private var inputs: List<HdmiInput> = emptyList()
@@ -72,6 +77,7 @@ class SettingsPages(
             Page.DOCK -> showMain("Dock apps")
             Page.HIDDEN -> showMain("Hidden apps")
             Page.SAVER -> showMain(SAVER)
+            Page.ART -> showMain(ART)
             Page.UPDATES -> showMain(UPDATES)
             Page.PHOTOS -> {
                 closePhotoPage()
@@ -95,6 +101,7 @@ class SettingsPages(
                 showMain(CHANGE)
             },
             Row(SAVER, if (settings.saverWait == SaverWait.NEVER) "Never" else settings.saverShow.label) { if (it >= 0) showSaver(SAVER_WAIT) },
+            Row(ART, settings.artShow.label) { if (it >= 0) showArt(0) },
             Row(STEAM_INPUT, inputs.firstOrNull { it.id == settings.steamInput }?.label ?: if (inputs.isEmpty()) "None found" else "Choose") {
                 chooseInput(step(it))
                 showMain(STEAM_INPUT)
@@ -124,6 +131,38 @@ class SettingsPages(
             Row(PHOTOS, photos.files().size.toString()) { if (it >= 0) openPhotos() },
         )
         panel.show(SAVER, "", rows, rows.indexOfFirst { it.name == selected })
+    }
+
+    private fun showArt(selected: Int) {
+        page = Page.ART
+        val rows = listOf(
+            Row("Paintings", settings.artShow.label) {
+                settings.artShow = ArtShow.entries.cycle(settings.artShow, step(it))
+                showArt(0)
+            },
+            Row("Each one stays", settings.artPace.label) {
+                settings.artPace = ArtPace.entries.cycle(settings.artPace, step(it))
+                showArt(1)
+            },
+            Row("Mat border", settings.artMat.label) {
+                settings.artMat = Mat.entries.cycle(settings.artMat, step(it))
+                showArt(2)
+            },
+            Row("Dim in the evening", settings.artDim.label) {
+                settings.artDim = ArtDim.entries.cycle(settings.artDim, step(it))
+                showArt(3)
+            },
+            Row("Keep the TV on", settings.artStay.label) {
+                settings.artStay = ArtStay.entries.cycle(settings.artStay, step(it))
+                showArt(4)
+            },
+        )
+        val saved = when (val count = settings.favorites.size) {
+            0 -> if (settings.artShow == ArtShow.FAVORITES) "No favorites yet, so this week's paintings show." else "No favorites yet."
+            1 -> "1 favorite."
+            else -> "$count favorites."
+        }
+        panel.show(ART, "Starts from its tile in More apps. There, Left and Right browse and OK saves a favorite.\n$saved", rows, selected)
     }
 
     private fun showUpdates(selected: Int) {
@@ -240,6 +279,7 @@ class SettingsPages(
         /** One less than a full row, which leaves the More apps button its place. */
         const val DOCK_LIMIT = dev.lsands.tvhome.looks.Tiles.MAX_IN_ROW - 1
         private const val CHANGE = "Change background"
+        private const val ART = "Art mode"
         private const val SAVER = "Screensaver"
         private const val SAVER_WAIT = "Start"
         private const val SAVER_SHOW = "Show"

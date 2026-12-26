@@ -1,5 +1,7 @@
 package dev.lsands.tvhome.looks
 
+import dev.lsands.tvhome.art.Piece
+
 /**
  * Everything that decides how Home looks. Sizes are pixels on a 1920x1080 screen; views multiply them by
  * [Look.scaleFor] so a different resolution keeps the same proportions.
@@ -32,9 +34,7 @@ enum class Look(
     GALLERY(
         label = "Gallery",
         // Only for a TV without internet. The others come from art/Paintings.kt.
-        scenes = listOf(
-            "hudson-river", "lake-george", "sunset-on-the-river", "light-on-the-sea", "wooded-landscape", "herdsmen",
-        ).map { Scene(backdrop = "gallery/$it.jpg") },
+        scenes = Piece.BUILT_IN.map { Scene(backdrop = it.address) },
         clock = ClockStyle.BottomRight,
         dock = DockStyle(top = 908f, left = 96f, glass = false, labelAbove = 62f),
         scrim = Scrim(
@@ -118,6 +118,21 @@ object Cards {
     const val IN_VIEW = 3
 }
 
+/** The border around a painting in Art mode, as of card in a frame. [bevel] is its cut edge. */
+enum class Mat(val label: String, val paper: Int, val bevel: Int) {
+    NONE("None", 0, 0),
+    WHITE("White", 0xFFF1EFEA.toInt(), 0xFFCFCBC2.toInt()),
+    CREAM("Cream", 0xFFE4D9C3.toInt(), 0xFFF6F0E2.toInt()),
+    DARK("Dark", 0xFF26272B.toInt(), 0xFF4A4B50.toInt()),
+    ;
+
+    companion object {
+        /** The least there is on any side. */
+        const val EDGE = 104f
+        const val BEVEL = 4f
+    }
+}
+
 /** Durations in milliseconds. */
 object Motion {
     const val FOCUS = 200f
@@ -148,6 +163,9 @@ object Motion {
 
     /** How long the name of a painting stays. */
     const val SAVER_CAPTION = 8_000L
+
+    /** From one painting to the next with the remote. */
+    const val ART_BROWSE = 600L
 }
 
 object Ink {
@@ -163,5 +181,6 @@ object Ink {
     const val CARD_DETAIL = 0xDBFFFFFF.toInt()
     const val BAR = 0x47FFFFFF
     const val GLASS_TINT = 0x570A0E1A
+    const val PLAQUE = 0xE0131722.toInt()
     const val SPLASH = 0xFF06080E.toInt()
 }

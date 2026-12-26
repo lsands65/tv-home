@@ -14,6 +14,7 @@ import android.view.View
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.Toast
+import dev.lsands.tvhome.art.ArtView
 import dev.lsands.tvhome.art.Paintings
 import dev.lsands.tvhome.data.AppCatalog
 import dev.lsands.tvhome.data.ArtStore
@@ -67,6 +68,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
     private lateinit var splash: SteamSplash
     private lateinit var watchRow: WatchRowView
     private lateinit var saver: SaverView
+    private lateinit var art: ArtView
 
     private lateinit var artWorker: ExecutorService
     private lateinit var museumWorker: ExecutorService
@@ -87,6 +89,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
             val now = System.currentTimeMillis()
             scene.setTime(Date(now))
             if (turnScene(now) || scene.scene == null || search?.isCancelled == true) loadScene()
+            art.tick(now)
             updater.checkIfDue()
             main.postDelayed(this, SceneSchedule.untilNextMinute(now))
         }
@@ -131,8 +134,9 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         val store = ArtStore(this, artWorker, main, (Cards.ART_WIDTH * size).toInt(), (Cards.ART_HEIGHT * size).toInt())
         watchRow = WatchRowView(this, type, store)
         museumWorker = Executors.newSingleThreadExecutor()
-        paintings = Paintings(this, museumWorker, main) { settings.channel }
+        paintings = Paintings(this, museumWorker, main, { settings.channel }, { settings.favorites })
         saver = SaverView(this, type, SceneLoader(assets, worker, main), artWorker, photos, paintings, this)
+        art = ArtView(this, type, SceneLoader(assets, worker, main), paintings, settings, ::onCovered)
 
         // One view holds the focus and Home moves its own selection, so Android never picks where it goes.
         val root = FrameLayout(this)
@@ -140,7 +144,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         root.isFocusableInTouchMode = true
         root.defaultFocusHighlightEnabled = false
         root.descendantFocusability = FrameLayout.FOCUS_BLOCK_DESCENDANTS
-        for (part in arrayOf<View>(scene, watchRow, dock, panel, splash, saver)) root.addView(part)
+        for (part in arrayOf<View>(scene, watchRow, dock, panel, splash, saver, art)) root.addView(part)
         setContentView(root)
         root.requestFocus()
 
@@ -174,6 +178,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         main.removeCallbacks(switchToDeck)
         deckDialog?.dismiss()
         stopSaver()
+        stopArt()
         main.removeCallbacks(startSaver)
         dock.settle()
         watchRow.settle()
@@ -200,6 +205,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         splash.hide()
         pages.close()
         stopSaver()
+        stopArt()
         waitForSaver()
         leaveRow()
         dock.reset()
@@ -227,6 +233,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
             if (event.repeatCount == 0) stopSaver()
             return if (event.isSystem && keyCode != KeyEvent.KEYCODE_BACK) super.onKeyDown(keyCode, event) else true
         }
+        if (art.isOn) return artKey(keyCode, event) || super.onKeyDown(keyCode, event)
         when (keyCode) {
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
@@ -246,6 +253,21 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
             KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_BUTTON_B -> back()
             else -> ok()
         }
+        return true
+    }
+
+    /** False for a button that Art mode does not use, such as volume. A button that is held counts once. */
+    private fun artKey(code: Int, event: KeyEvent): Boolean {
+        val act: () -> Unit = when (code) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> { -> art.browse(-1) }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> { -> art.browse(1) }
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> art::explain
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A,
+            -> art::toggleFavorite
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_BUTTON_B -> ::stopArt
+            else -> return false
+        }
+        if (event.repeatCount == 0) act()
         return true
     }
 
@@ -295,6 +317,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
             Tile.Kind.SETTINGS -> pages.open()
             Tile.Kind.STEAM -> openDeck()
             Tile.Kind.SAVER -> startSaver.run()
+            Tile.Kind.ART -> art.start()
             Tile.Kind.APP -> catalog.launchIntent(tile.packageName)?.let(::start)
         }
         syncRow()
@@ -428,7 +451,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
     }
 
     private val startSaver: Runnable = Runnable {
-        if (started && !saver.isOn && !panel.isShowing && !splash.isShowing) {
+        if (started && !saver.isOn && !art.isOn && !panel.isShowing && !splash.isShowing) {
             saver.start(settings.saverShow)
         }
     }
@@ -443,8 +466,15 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         showBehindSaver(true)
     }
 
+    private fun stopArt() {
+        if (!art.isOn) return
+        art.stop()
+        showBehindSaver(true)
+    }
+
+    /** The parts that the screensaver or Art mode covers. */
     private fun showBehindSaver(shown: Boolean) {
-        if (!shown && !saver.isOn) return
+        if (!shown && !saver.isOn && !art.isOn) return
         for (view in arrayOf(scene, dock)) view.visibility = if (shown) View.VISIBLE else View.INVISIBLE
         if (shown) watchRow.settle() else watchRow.visibility = View.INVISIBLE
     }

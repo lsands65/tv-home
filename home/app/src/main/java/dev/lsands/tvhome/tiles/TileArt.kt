@@ -20,12 +20,14 @@ class TileArt(private val scale: Float) {
     val steam by lazy { picture(0xFF3566E8.toInt(), 0xFF1C3F9F.toInt(), ::drawDeck) }
     val settings by lazy { picture(0xFF4A5468.toInt(), 0xFF4A5468.toInt(), ::drawSliders) }
     val saver by lazy { picture(0xFFE58A5C.toInt(), 0xFF7A4F8F.toInt(), ::drawPeaks) }
+    val art by lazy { picture(0xFF2F7F79.toInt(), 0xFF1B4A57.toInt(), ::drawFramed) }
     val more by lazy { picture(0xFF343B4D.toInt(), 0xFF343B4D.toInt()) { _, _ -> } }
 
     fun iconFor(tile: Tile): Bitmap? = when (tile.kind) {
         Tile.Kind.STEAM -> steam
         Tile.Kind.SETTINGS -> settings
         Tile.Kind.SAVER -> saver
+        Tile.Kind.ART -> art
         Tile.Kind.MORE -> more
         Tile.Kind.APP -> tile.icon
     }
@@ -77,6 +79,18 @@ class TileArt(private val scale: Float) {
         paint.color = Color.WHITE
         val peaks = Path().apply { moveTo(18f, 88f); lineTo(46f, 48f); lineTo(66f, 74f); lineTo(78f, 60f); lineTo(98f, 88f); close() }
         canvas.drawPath(peaks, paint)
+    }
+
+    /** A small landscape in a frame. */
+    private fun drawFramed(canvas: Canvas, paint: Paint) {
+        paint.color = Color.WHITE
+        canvas.drawRoundRect(18f, 27f, 98f, 89f, 6f, 6f, paint)
+        paint.color = 0xFF1F5B63.toInt()
+        canvas.drawRect(28f, 37f, 88f, 79f, paint)
+        paint.color = 0xFFFFD9A0.toInt()
+        canvas.drawCircle(74f, 50f, 6f, paint)
+        paint.color = Color.WHITE
+        canvas.drawPath(Path().apply { moveTo(28f, 79f); lineTo(48f, 52f); lineTo(61f, 69f); lineTo(69f, 60f); lineTo(85f, 79f); close() }, paint)
     }
 
     private fun drawSliders(canvas: Canvas, paint: Paint) {
