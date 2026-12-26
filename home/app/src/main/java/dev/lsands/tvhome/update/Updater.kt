@@ -30,6 +30,9 @@ class Updater(
     /** A version is downloaded and waits to be installed. */
     val isReady get() = notes.readyCode > BuildConfig.VERSION_CODE && installer.getSessionInfo(notes.readySession) != null
 
+    /** Whether Android lets TV Home install its own updates. Without that it asks a person every time. */
+    val isAllowed get() = context.packageManager.canRequestPackageInstalls()
+
     val status get() = when {
         running != null -> "Checking"
         isReady -> "Ready"
@@ -62,7 +65,7 @@ class Updater(
     fun homeLeft() {
         running?.cancelled = true
         running = null
-        if (isReady && !notes.mustAsk) install(false)
+        if (isReady && isAllowed && !notes.mustAsk) install(false)
     }
 
     /** [asked] lets Android show its question, on a TV that insists on one. */

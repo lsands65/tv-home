@@ -68,7 +68,8 @@ adb -s <tv> install -g <the file>.apk
 adb -s <tv> shell appops set dev.lsands.tvhome REQUEST_INSTALL_PACKAGES allow
 ```
 
-The second line lets TV Home install its own updates. Do not build it yourself: a build signed with another key never
+The second line lets TV Home install its own updates without asking. The owner can do the same with the remote: Settings,
+Updates, Install by themselves. Do not build it yourself: a build signed with another key never
 gets updates. If TV Home is already there and Android answers `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, it was signed with
 another key. The way on is under [updates](#updates-and-the-signing-key).
 
@@ -162,8 +163,8 @@ TV Home finds new stable versions on GitHub and installs them when Home is left.
 has to do anything, and debugging can be off. [releases.md](releases.md) has the details.
 
 The first time a new version is out, check on the TV that it arrived (the version is at the bottom of Settings) and that
-the Home button still opens TV Home. If Settings, Updates keeps saying Ready, this TV wants a person to confirm: use
-Install now there.
+the Home button still opens TV Home. If Settings, Updates shows Install by themselves, press it and allow it. If it keeps
+saying Ready anyway, this TV wants a person to confirm each one: use Install now there.
 
 Android accepts updates only with the key that signed the app that is there. The versions on GitHub all have the same
 one. A TV with a build from someone's own computer, with its own key, has to change over once: undo, install the file from

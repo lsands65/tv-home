@@ -17,7 +17,8 @@ Settings, Updates shows how it is going, and can check or install right away.
 - **Nothing goes back.** Android refuses an older version. A TV that goes from Beta to Stable keeps what it has until a
   newer stable version is out. To undo a bad release, revert it on `beta`, merge into `main`, and a new version goes out.
 - **A version that crashes** twice in a minute shows a plain list of apps. That list looks for a fix too.
-- **A TV that insists on a question** for every update gets none by itself. Use Install now under Settings, Updates.
+- **The TV has to allow it.** Without the permission to install apps, updates wait. Settings, Updates then shows Install
+  by themselves. A TV that insists on a question even so needs Install now, on the same page, every time.
 - Versions are named after the time of their commit (UTC).
 
 ## The tests
