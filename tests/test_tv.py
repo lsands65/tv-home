@@ -208,6 +208,9 @@ class Using(OnTv):
         until("the dock", lambda: tv.shows("More apps"))
 
     def test_a_restart_of_the_tv_ends_in_tv_home(self):
+        # Android takes ten seconds to write down which apps are switched off and which is Home.
+        time.sleep(15)
+        tv.shell("sync")
         tv.adb("reboot")
         time.sleep(10)
         tv.adb("wait-for-device", timeout=300)
@@ -271,6 +274,8 @@ class Updating(OnTv):
 
     def assertUpdated(self):
         until("the new version", lambda: tv.version() == self.code, 90)
+        # Android ignores the Home button for the moment in which it swaps the app. After that, one press has to do.
+        time.sleep(3)
         tv.go_home()
 
     def test_it_installs_by_itself_when_home_is_left(self):
@@ -286,6 +291,7 @@ class Updating(OnTv):
         self.assertEqual(1, tv.version(), "It installed while Home was on screen")
         tv.leave()
         until("the new version", lambda: tv.version() == self.code, 90)
+        time.sleep(3)
         self.assertFalse(tv.in_front().startswith(PACKAGE + "/"), "The update got in the way of the open app")
         tv.go_home()
         tv.open_settings()

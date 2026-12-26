@@ -116,6 +116,9 @@ def allow_updates(allowed):
 
 def fresh(apk):
     """TV Home as on the day it was put on the TV, the way docs/install-on-another-tv.md does it."""
+    # Nobody removes the Home app from under their feet, and the emulator is left without a window by it.
+    if shell(f"pm list packages {PACKAGE}"):
+        leave()
     adb("uninstall", PACKAGE, check=False)
     install(apk, "-g")
     allow_updates(True)
@@ -204,7 +207,10 @@ def keep_proof(folder, name):
     (folder / f"{name}.log").write_text(log)
     # The part that matters, where it can be read without downloading anything.
     wanted = [line for line in log.splitlines() if re.search(r" Updater |E AndroidRuntime|PackageInstaller|ANR in|lowmemorykiller", line)]
-    print(f"--- {name}", *[line[:250] for line in wanted[-25:]], "---", sep="\n", flush=True)
+    focus = shell("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'", check=False).splitlines()
+    key("HOME")
+    time.sleep(5)
+    print(f"--- {name}", *focus, f"After pressing Home once more: {in_front()} {labels()[:4]}", *[line[:250] for line in wanted[-25:]], "---", sep="\n", flush=True)
 
 
 class Releases:
