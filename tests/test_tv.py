@@ -22,6 +22,7 @@ NEW = Path(os.environ["NEW_APK"])
 OLD = Path(os.environ["OLD_APK"])
 STABLE = os.environ.get("STABLE_APK")
 PROOF = Path("test-proof")
+PICTURES = Path("test-pictures")
 
 
 def setUpModule():
@@ -124,6 +125,79 @@ class Using(OnTv):
         time.sleep(1)
         key("BACK", "BACK")
         tv.dock_to("Screensaver")
+
+    def menu_of(self, name):
+        """Holds OK on the selected tile, which is [name], and waits for its menu."""
+        self.assertEqual(name, tv.selected())
+        tv.hold_ok()
+        until("the menu", lambda: tv.shows("Hide") or tv.shows("Add to dock") or tv.shows("Take off the dock"))
+
+    def choose(self, line):
+        for _ in range(4):
+            if tv.selected() == line:
+                key("DPAD_CENTER")
+                time.sleep(1)
+                return
+            key("DPAD_DOWN")
+        self.fail(f"The menu has no {line}: {tv.labels()}")
+
+    def test_holding_ok_adds_moves_and_takes_off(self):
+        tv.dock_to("More apps")
+        key("DPAD_CENTER")
+        until("the other apps", lambda: tv.shows("Screensaver"))
+        for _ in range(12):
+            if tv.selected() == "Screensaver":
+                break
+            key("DPAD_LEFT")
+        self.menu_of("Screensaver")
+        self.choose("Add to dock")
+        until("the dock with the new tile", lambda: tv.shows("Steam Deck") and tv.selected() == "Screensaver")
+        # It is the last one, so the button is right beside it. Two places to the left, it is not.
+        self.menu_of("Screensaver")
+        tv.picture(PICTURES, "menu")
+        self.choose("Move")
+        until("how to move it", lambda: tv.shows("Left or Right, then OK"))
+        key("DPAD_LEFT", "DPAD_LEFT")
+        time.sleep(1)
+        tv.picture(PICTURES, "moving")
+        key("DPAD_CENTER")
+        until("the menu to close", lambda: not tv.shows("Left or Right, then OK"))
+        self.assertEqual("Screensaver", tv.selected())
+        # It stays there after a restart of the app.
+        tv.leave()
+        tv.shell(f"am force-stop {PACKAGE}")
+        tv.go_home()
+        tv.dock_to("Screensaver")
+        key("DPAD_RIGHT")
+        self.assertNotEqual("More apps", tv.selected())
+        key("DPAD_LEFT")
+        self.menu_of("Screensaver")
+        self.choose("Take off the dock")
+        until("the tile to go", lambda: not tv.shows("Screensaver"))
+
+    def test_holding_ok_hides_and_settings_bring_it_back(self):
+        tv.dock_to("Steam Deck")
+        self.menu_of("Steam Deck")
+        self.choose("Hide")
+        until("the tile to go", lambda: not tv.shows("Steam Deck"))
+        tv.open_settings()
+        tv.row("Hidden apps")
+        key("DPAD_CENTER")
+        until("the page", lambda: tv.shows("OK hides"))
+        self.assertIn("Hidden", tv.row("Steam Deck"))
+        key("DPAD_CENTER", "BACK", "BACK")
+        tv.dock_to("Steam Deck")
+
+    def test_back_and_home_close_the_menu_and_change_nothing(self):
+        tv.dock_to("Settings")
+        for button in ("BACK", "HOME"):
+            with self.subTest(button):
+                tv.dock_to("Settings")
+                self.menu_of("Settings")
+                self.assertFalse(tv.shows("Hide"), "Settings must stay reachable")
+                key(button)
+                until("the menu to close", lambda: not tv.shows("Take off the dock"))
+                self.assertTrue(tv.shows("Settings"))
 
     def test_the_screensaver_starts_by_itself_and_ends(self):
         until("the dock", lambda: tv.shows("More apps"))

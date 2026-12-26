@@ -7,6 +7,7 @@ until it is chosen as Home.
 
 - **Two looks:** Scenic (the clock stands behind the mountains, glass dock) and Gallery (paintings).
 - **More apps** takes the dock's place and gives it back.
+- **Hold OK on a tile** for a small menu: move it, add it to the dock, take it off, or hide it.
 - **Keep watching** shows the selected app's cards above the dock, from the TV's own watch list.
 - **Screensaver** shows paintings, Apple's aerial films, your own photos or all of them, after a wait or from its tile in More apps.
 - **Your photos** come from a phone: Settings, Screensaver, Your photos shows a code to scan. The page it opens is
@@ -28,7 +29,7 @@ in this folder, committed, pushed and then released.
 | `looks/` | Every color, size and timing |
 | `scene/` | Background, clock, and when the background changes |
 | `dock/` | The row of tiles and the More apps animation |
-| `tiles/` | One tile, and which tiles go where |
+| `tiles/` | One tile, which tiles go where, and the menu that holding OK opens |
 | `watch/` | The Keep watching cards |
 | `saver/` | The screensaver |
 | `photos/` | The page phones send photos to, its QR code, and fitting a photo to the screen |

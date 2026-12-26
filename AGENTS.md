@@ -15,7 +15,7 @@ another TV, follow [docs/install-on-another-tv.md](docs/install-on-another-tv.md
   packages disabled.
 - Other people and tools use this TV. Check what is on screen before sending it any key.
 - Nothing may run while Home is not on screen. No new timer, service, library or permission without asking.
-- `dock/DockState.kt`, `dock/Pose.kt`, `tiles/Tile.kt`, `watch/WatchCards.kt`, `update/Release.kt` and `scene/SceneSchedule.kt` hold the
+- `dock/DockState.kt`, `dock/Pose.kt`, `tiles/Tile.kt`, `tiles/TileChoice.kt`, `watch/WatchCards.kt`, `update/Release.kt` and `scene/SceneSchedule.kt` hold the
   logic, without Android views. Keep them that way and test changes to them: `./gradlew testReleaseUnitTest`.
 - Keep `docs/install-on-another-tv.md` true. A change to setup, settings, permissions, `minSdk`, the installer or anything
   specific to one TV changes that guide in the same commit.

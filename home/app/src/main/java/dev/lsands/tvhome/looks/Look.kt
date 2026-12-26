@@ -117,6 +117,19 @@ object Cards {
     const val IN_VIEW = 3
 }
 
+/** The menu that holding OK on a tile opens. */
+object Menu {
+    const val WIDTH = 420f
+    const val LINE = 68f
+    const val PADDING = 14f
+    const val TEXT_INSET = 22f
+    const val RADIUS = 34f
+
+    /** From its bottom to the top of the dock, and the least room beside it. */
+    const val ABOVE_DOCK = 40f
+    const val EDGE = 48f
+}
+
 /** Durations in milliseconds. */
 object Motion {
     const val FOCUS = 200f
@@ -141,6 +154,7 @@ object Motion {
 
     const val SCENE_FADE = 1200L
     const val PANEL = 260L
+    const val MENU = 180L
 
     const val SAVER_FADE = 1800L
     const val SAVER_PICTURE = 45_000L

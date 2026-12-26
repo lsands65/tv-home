@@ -40,8 +40,8 @@ class DockView(context: Context, type: Type) : ViewGroup(context) {
         includeFontPadding = false
     }
     private val button = Track(TileView(context, art).apply { bind(Tile.MORE) })
-    private val dockTracks = ArrayList<Track>()
-    private val moreTracks = ArrayList<Track>()
+    private var dockTracks: List<Track> = emptyList()
+    private var moreTracks: List<Track> = emptyList()
 
     private var morphing = false
     private var bandFrom = 0f
@@ -54,6 +54,19 @@ class DockView(context: Context, type: Type) : ViewGroup(context) {
 
     val selected get() = state.selected
     val isOpen get() = state.isOpen
+
+    /** The dock's tiles, also while the other apps are in its place. */
+    val tiles get() = state.dock
+
+    /** The middle of the selected tile once it is at rest, on a 1920-wide screen. */
+    val selectedCenter get() = plan.selectedCenter
+
+    /** The selected tile's name, which makes room for the menu. */
+    var isNamed = true
+        set(value) {
+            field = value
+            label.visibility = if (value) VISIBLE else INVISIBLE
+        }
 
     init {
         clipChildren = true
@@ -75,18 +88,29 @@ class DockView(context: Context, type: Type) : ViewGroup(context) {
 
     fun setTiles(arrangement: Arrangement) {
         state.set(arrangement)
-        fill(dockTracks, state.dock)
-        fill(moreTracks, state.more)
+        fill()
         settle()
     }
 
-    private fun fill(tracks: MutableList<Track>, tiles: List<Tile>) {
-        while (tracks.size > tiles.size) removeView(tracks.removeAt(tracks.lastIndex).view)
-        while (tracks.size < tiles.size) {
-            tracks += Track(TileView(context, art))
-            addView(tracks.last().view)
+    /** The same, but every tile travels to its new place. [closeOn] is the tile to bring the dock back on, if any. */
+    fun changeTiles(arrangement: Arrangement, closeOn: String? = null) {
+        val wasOpen = state.isOpen
+        state.set(arrangement)
+        if (closeOn != null) state.closeOn(closeOn)
+        fill()
+        animate(morph = state.isOpen != wasOpen)
+    }
+
+    /** A tile keeps its view, also when it goes from one row to the other. */
+    private fun fill() {
+        val old = (dockTracks + moreTracks).associateByTo(HashMap()) { it.view.tile?.key }
+        fun tracksFor(tiles: List<Tile>) = tiles.map { tile ->
+            val track = old.remove(tile.key) ?: Track(TileView(context, art)).also { addView(it.view) }
+            track.apply { view.bind(tile) }
         }
-        tiles.forEachIndexed { i, tile -> tracks[i].view.bind(tile) }
+        dockTracks = tracksFor(state.dock)
+        moreTracks = tracksFor(state.more)
+        for (gone in old.values) removeView(gone.view)
     }
 
     /** False while the selection is somewhere else, which leaves the dock without a ring. */

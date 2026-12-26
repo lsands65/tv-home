@@ -83,8 +83,9 @@ adb -s <tv> shell am start -n dev.lsands.tvhome/.HomeActivity
 Set it up with the remote, under the Settings tile. These choices stay on the TV, so there is no file to edit:
 
 - **Dock apps:** OK adds or removes, Left and Right move. The dock starts with one household's apps, and leaves out those
-  that are not installed.
-- **Hidden apps:** starts with a few system apps of the Hisense TV, which does nothing elsewhere.
+  that are not installed. Holding OK on a tile, in the dock or behind More apps, opens a menu that does the same, and hides it.
+- **Hidden apps:** starts with a few system apps of the Hisense TV, which does nothing elsewhere. An app hidden from its menu
+  comes back here.
 - **Look**, **Change background** and **Screensaver**.
 - **Steam Deck input:** the HDMI input that the Steam Deck tile opens. Any HDMI device works, but the tile keeps its
   name. Without one, leave the tile off the dock and hide it.

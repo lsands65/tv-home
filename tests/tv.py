@@ -45,6 +45,11 @@ def key(*names, pause=0.35):
         time.sleep(pause)
 
 
+def hold_ok():
+    shell("input keyevent --longpress KEYCODE_DPAD_CENTER")
+    time.sleep(0.5)
+
+
 def in_front():
     for line in shell("dumpsys activity activities").splitlines():
         if "ResumedActivity" in line:
@@ -181,11 +186,15 @@ def open_updates():
     until("the updates page", lambda: shows("Versions"))
 
 
-def keep_proof(folder, name):
-    """A picture and the log, for a test that failed."""
+def picture(folder, name):
     folder.mkdir(parents=True, exist_ok=True)
     with open(folder / f"{name}.png", "wb") as file:
         subprocess.run([ADB, "exec-out", "screencap", "-p"], stdout=file, timeout=60)
+
+
+def keep_proof(folder, name):
+    """A picture and the log, for a test that failed."""
+    picture(folder, name)
     log = adb("logcat", "-d", check=False)
     (folder / f"{name}.log").write_text(log)
     # The part that matters, where it can be read without downloading anything.
