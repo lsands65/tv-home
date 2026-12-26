@@ -86,6 +86,7 @@ jobs:
         part:
           - {name: Using, classes: Using}
           - {name: Updating, classes: Updating CrashLoop FromStable}
+          - {name: Art, classes: Art}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
