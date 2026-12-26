@@ -20,6 +20,8 @@ android {
         def testUpdates = project.findProperty('testUpdatesFrom')
         if (testUpdates) versionCode 1
         buildConfigField 'String', 'UPDATES', "\"${testUpdates ?: 'https://github.com/lsands65/tv-home/releases'}\""
+        // Where the list of paintings is, before the name of the branch.
+        buildConfigField 'String', 'ART', "\"${testUpdates ?: 'https://raw.githubusercontent.com/lsands65/tv-home'}\""
     }
 
     buildFeatures {

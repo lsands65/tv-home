@@ -2,10 +2,13 @@
 
 A small Android TV launcher, written for one TV (Hisense 75U75N, Android 12). Kotlin and Android's own views, no
 other libraries, no background service. Its permissions are reading the TV's watch list, the internet, for the pictures on it,
-the aerial films, adding photos and updates, and installing its own updates. It installs beside the current launcher and replaces nothing
+the paintings, the aerial films, adding photos and updates, and installing its own updates. It installs beside the current launcher and replaces nothing
 until it is chosen as Home.
 
 - **Two looks:** Scenic (the clock stands behind the mountains, glass dock) and Gallery (paintings).
+- **The paintings** are 24 a week from [the list](../art/list.txt), up to half of them of the season. A TV fetches
+  each from the museum when its turn is near, keeps it at screen size (about 20 MB for all of them) and
+  removes it when the week is over. Six are in the app, for a TV without internet.
 - **More apps** takes the dock's place and gives it back.
 - **Hold OK on a tile** for a small menu: move it, add it to the dock, take it off, or hide it.
 - **Keep watching** shows the selected app's cards above the dock, from the TV's own watch list.
@@ -27,6 +30,7 @@ in this folder, committed, pushed and then released.
 |---|---|
 | `HomeActivity.kt` | Owns the screen: starts and stops the parts, sends each key to the right one |
 | `looks/` | Every color, size and timing |
+| `art/` | Which paintings this week has, and fetching, keeping and removing them |
 | `scene/` | Background, clock, and when the background changes |
 | `dock/` | The row of tiles and the More apps animation |
 | `tiles/` | One tile, which tiles go where, and the menu that holding OK opens |

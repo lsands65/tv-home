@@ -6,7 +6,9 @@ import android.graphics.BitmapFactory
 import android.os.Handler
 import android.util.Log
 import dev.lsands.tvhome.looks.Scene
+import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.util.concurrent.Executor
 
 /** A scene's pictures, decoded. */
@@ -52,6 +54,8 @@ class SceneLoader(
         null
     }
 
+    private fun open(path: String): InputStream = if (path.startsWith("/")) File(path).inputStream() else assets.open(path)
+
     private fun softened(path: String): Bitmap {
         val small = bitmap(path, SOFT_WIDTH, Bitmap.Config.ARGB_8888)
         val pixels = IntArray(small.width * small.height)
@@ -62,11 +66,11 @@ class SceneLoader(
 
     private fun bitmap(path: String, neededWidth: Int, config: Bitmap.Config = this.config): Bitmap {
         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        assets.open(path).use { BitmapFactory.decodeStream(it, null, options) }
+        open(path).use { BitmapFactory.decodeStream(it, null, options) }
         options.inSampleSize = sampleSize(options.outWidth, neededWidth)
         options.inJustDecodeBounds = false
         options.inPreferredConfig = config
-        return assets.open(path).use { BitmapFactory.decodeStream(it, null, options) }
+        return open(path).use { BitmapFactory.decodeStream(it, null, options) }
             ?: throw IOException("$path is not a picture")
     }
 

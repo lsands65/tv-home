@@ -4,10 +4,13 @@ import dev.lsands.tvhome.BuildConfig
 import java.io.StringReader
 import java.util.Properties
 
-/** Which versions this TV gets. Beta also gets the stable ones, so it is never behind. */
-enum class Channel(val label: String, val lists: List<String>) {
-    STABLE("Stable", listOf("latest/download/${Release.LIST}")),
-    BETA("Beta", listOf("latest/download/${Release.LIST}", "download/beta-latest/${Release.LIST}")),
+/**
+ * Which versions this TV gets. Beta also gets the stable ones, so it is never behind. [branch] is where it reads its
+ * list of paintings.
+ */
+enum class Channel(val label: String, val lists: List<String>, val branch: String) {
+    STABLE("Stable", listOf("latest/download/${Release.LIST}"), "main"),
+    BETA("Beta", listOf("latest/download/${Release.LIST}", "download/beta-latest/${Release.LIST}"), "beta"),
 }
 
 /** A version on GitHub, as its small text file there describes it. `releaseFiles` in install.gradle writes that file. */

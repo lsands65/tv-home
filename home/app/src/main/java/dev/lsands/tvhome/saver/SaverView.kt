@@ -10,6 +10,7 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.widget.FrameLayout
 import android.widget.TextView
+import dev.lsands.tvhome.art.Paintings
 import dev.lsands.tvhome.looks.Look
 import dev.lsands.tvhome.looks.Motion
 import dev.lsands.tvhome.looks.Type
@@ -30,6 +31,7 @@ class SaverView(
     private val loader: SceneLoader,
     private val worker: Executor,
     private val photos: Photos,
+    private val paintings: Paintings,
     private val owner: Owner,
 ) : FrameLayout(context), SurfaceHolder.Callback {
     interface Owner {
@@ -61,6 +63,11 @@ class SaverView(
     private var album: List<File> = emptyList()
     private var photo = 0
 
+    private var search: Paintings.Search? = null
+
+    /** Nothing covers Home yet. */
+    private var first = true
+
     private var playing: Playing? = null
 
     /** Counts tries at showing a film or a photo, so that late news about an earlier one is ignored. */
@@ -89,6 +96,7 @@ class SaverView(
         isOn = true
         album = photos.files().shuffled()
         turns = SaverTurns(show, album.isNotEmpty())
+        first = true
         visibility = VISIBLE
         next.run()
     }
@@ -99,6 +107,7 @@ class SaverView(
         removeCallbacks(next)
         removeCallbacks(tooLong)
         loader.cancel()
+        search?.cancel()
         endFilm()
         pictures.clear()
         visibility = GONE
@@ -115,11 +124,26 @@ class SaverView(
     }
 
     private fun showPainting() {
-        val paintings = Look.GALLERY.scenes
-        loader.load(paintings[owner.nextPainting().mod(paintings.size)], resources.displayMetrics.widthPixels) { loaded ->
-            if (isOn) pictures.showPicture(loaded.backdrop) { covered() }
+        // What is on screen stays until the painting comes, except Home itself.
+        search = paintings.find(owner.nextPainting(), standIn = first) { painting ->
+            loader.load(painting.scene, resources.displayMetrics.widthPixels) { loaded ->
+                if (isOn) pictures.showPicture(loaded.backdrop) {
+                    covered()
+                    painting.caption?.let(::showCaption)
+                }
+            }
+            removeCallbacks(next)
+            postDelayed(next, Motion.SAVER_PICTURE)
         }
-        postDelayed(next, Motion.SAVER_PICTURE)
+        first = false
+    }
+
+    /** Names the painting for a moment, as beside a painting on a wall. */
+    private fun showCaption(caption: String) {
+        place.text = caption
+        place.animate().alpha(1f).setStartDelay(0).setDuration(Motion.SAVER_FADE).withEndAction {
+            place.animate().alpha(0f).setStartDelay(Motion.SAVER_CAPTION)
+        }
     }
 
     private fun showPhoto() {
@@ -217,7 +241,7 @@ class SaverView(
         turns.filmPlayed()
         pictures.showNothing()
         place.text = now.film.place
-        place.animate().alpha(1f).setDuration(Motion.SAVER_FADE)
+        place.animate().alpha(1f).setStartDelay(0).setDuration(Motion.SAVER_FADE)
     }
 
     private val tooLong = Runnable { filmFailed("it took too long") }

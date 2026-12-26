@@ -1,12 +1,15 @@
 """One emulated TV, reached over adb: what a person with the remote could do and see, and a stand-in for GitHub."""
 
+import base64
 import http.server
 import os
 import re
+import struct
 import subprocess
 import threading
 import time
 import xml.etree.ElementTree as ET
+import zlib
 from pathlib import Path
 
 PACKAGE = "dev.lsands.tvhome"
@@ -14,6 +17,19 @@ HOME = f"{PACKAGE}/.HomeActivity"
 ANDROID = Path(os.environ["ANDROID_HOME"])
 ADB = str(ANDROID / "platform-tools" / "adb")
 PORT = 8787
+
+# Paintings of one color each: a jpeg of 1920x1200, packed.
+PINK = zlib.decompress(base64.b64decode(
+    "eNrtzj1Lw1AUxvFzTIoODr0SmyEliFK4kMVZEKFCQaFFh04l6KAIHQri4mYddO5oFxeDCEFwcRGHDoL4DXxZ/CbX1M06CY7/39keHs457tV9Sn"
+    "mzsdEQVREtRtyHrEs0F4SBicJKGFejBVtPbK1mt1dWl+u77f29nXba6R4PT7uHg6NOenZ/Pri8ym/zg/7jy8P18/Amz8ZLtBrHdsm2kqSV9dJe"
+    "9mduJGbGv5vue7ooU0Y9o+5J5r9f/cEv4qA8mUqRVlQn235p3Da/2+8y62lxxzOyJhel5pYAAAAAAAAAAAAAAAAAAAAAAAAAwL87cW9fhE9Viw"
+    "=="
+))
+GREEN = zlib.decompress(base64.b64decode(
+    "eNrtzj1LA1EQheEZb0QFi1xZs8iGRZTAhW2sBREiBLQIWKQKixaKkCIgNpaxUCzTprFxEWEJ2NiIhYUg/gM/mvyT68bOWAmW7zPd4TAz/s2PpL"
+    "zT2G6IqogWI/5TtiRaCMLARmEljKvRsqsnrlZzu+sba/X91uHBXittd04HZ53j/kk7Pb+/6F9d58P8qPf4+nDzMrjNs/ESrcaxW3XNJGlm3bSb"
+    "/Zl/EjtbupvpGV2RKavGqn+Wxe9XfzBFHJQnUynSiupkuzQ9btvf7Q+ZN1rcMVY25XJuaSQAAAAAAAAAAAAAAAAAAAAAAAAA8O/8+xd2L1Vb"
+))
 
 
 def adb(*args, check=True, timeout=180):
@@ -92,6 +108,24 @@ def selected():
 
 def shows(part):
     return next((label for label in labels() if part in label), None)
+
+
+def pixels(across=1, down=1):
+    """Colors on screen as (red, green, blue), row by row, from evenly spread places. One place is the middle."""
+    raw = subprocess.run([ADB, "exec-out", "screencap"], capture_output=True, timeout=60).stdout
+    width, height = struct.unpack("<II", raw[:8])
+    start = len(raw) - width * height * 4
+    places = [(height * (2 * y + 1) // (2 * down) * width + width * (2 * x + 1) // (2 * across)) * 4
+              for y in range(down) for x in range(across)]
+    return [tuple(raw[start + at:start + at + 3]) for at in places]
+
+
+def middle():
+    """The color in the middle of the screen, as "pink", "green" or "other"."""
+    red, green, blue = pixels()[0]
+    if red > 120 and blue > 90 and green < 90:
+        return "pink"
+    return "green" if green > 110 and red < 90 and blue < 100 else "other"
 
 
 def prepare():
@@ -214,7 +248,9 @@ def keep_proof(folder, name):
     log = adb("logcat", "-d", check=False)
     (folder / f"{name}.log").write_text(log)
     # The part that matters, where it can be read without downloading anything.
-    wanted = [line for line in log.splitlines() if re.search(r" Updater |E AndroidRuntime|PackageInstaller|ANR in|lowmemorykiller", line)]
+    wanted = [line for line in log.splitlines() if re.search(r" (Updater|Paintings|Saver|Scene) *:|E AndroidRuntime|PackageInstaller|ANR in|lowmemorykiller", line)]
+    found = pixels(8, 5)
+    print("Colors on screen:", *["  ".join("%02x%02x%02x" % color for color in found[i:i + 8]) for i in range(0, 40, 8)], sep="\n", flush=True)
     focus = shell("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'", check=False).splitlines()
     key("HOME")
     time.sleep(5)
