@@ -194,6 +194,8 @@ class Using(OnTv):
         until("the page", lambda: tv.shows("OK hides"))
         self.assertIn("Hidden", tv.row("Steam Deck"))
         key("DPAD_CENTER", "BACK", "BACK")
+        # Back on the first tile, because it returns to its old place, left of Settings.
+        tv.go_home()
         tv.dock_to("Steam Deck")
 
     def test_back_and_home_close_the_menu_and_change_nothing(self):
