@@ -4,6 +4,9 @@ set -euo pipefail
 api=$1
 image="system-images;android-$api;android-tv;x86"
 bin="$ANDROID_HOME/cmdline-tools/latest/bin"
+# Said out loud, because avdmanager and the emulator do not always look in the same place.
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 
 # "yes" ends with an error once nobody listens any more, which is fine.
 (yes 2>/dev/null || true) | "$bin/sdkmanager" --install "$image" emulator platform-tools > /dev/null
