@@ -443,6 +443,7 @@ class ArtMode(OnTv):
             if tv.selected() == "Art mode":
                 break
             key("DPAD_LEFT")
+        self.assertEqual("Art mode", tv.selected())
         key("DPAD_CENTER")
 
     def start(self):
