@@ -1,0 +1,88 @@
+# The paintings TV Home shows, in the Gallery look and the screensaver. TVs read this file about once a day and
+# fetch the pictures they need from the museum, so a change here needs no new version of the app.
+#
+#   season <name> <first day> <last day>       month-day, and it may run over New Year
+#   <picture> | <title> | <artist, year> | <seasons, or nothing for all year>
+#
+# After a change: python3 art/check.py --page
+# All are open access (CC0) from the Cleveland Museum of Art.
+
+season winter 12-01 02-28
+season spring 03-01 05-31
+season summer 06-01 08-31
+season autumn 09-01 11-30
+season christmas 12-10 01-01
+
+https://openaccess-cdn.clevelandart.org/1965.233/1965.233_print.jpg | Twilight in the Wilderness | Frederic Edwin Church, 1860
+https://openaccess-cdn.clevelandart.org/1915.684/1915.684_print.jpg | The Monastery of San Pedro | Frederic Edwin Church, 1879
+https://openaccess-cdn.clevelandart.org/1961.39/1961.39_print.jpg | View of Florence | Thomas Cole, 1837
+https://openaccess-cdn.clevelandart.org/1970.162/1970.162_print.jpg | A Home in the Wilderness | Sanford Robinson Gifford, 1866
+https://openaccess-cdn.clevelandart.org/1970.161/1970.161_print.jpg | Point Judith, Rhode Island | Martin Johnson Heade, 1867–68
+https://openaccess-cdn.clevelandart.org/2004.35/2004.35_print.jpg | Harbor of Boston, with the City in the Distance | Fitz Henry Lane, c. 1846–47
+https://openaccess-cdn.clevelandart.org/1922.684/1922.684_print.jpg | Mount Starr King, Yosemite | Albert Bierstadt, 1866
+https://openaccess-cdn.clevelandart.org/2014.12/2014.12_print.jpg | Vale of Kashmir | Robert S. Duncanson, 1867
+https://openaccess-cdn.clevelandart.org/1999.210/1999.210_print.jpg | View of Niagara Falls | John Frederick Kensett, c. 1851–52
+https://openaccess-cdn.clevelandart.org/1968.21/1968.21_print.jpg | Trees on a Rocky Hillside | Asher B. Durand, c. 1849
+https://openaccess-cdn.clevelandart.org/1963.574/1963.574_print.jpg | View of a Lake | Thomas Doughty, c. 1830s
+https://openaccess-cdn.clevelandart.org/1955.670/1955.670_print.jpg | Montclair, New Jersey | George Inness, c. 1878
+https://openaccess-cdn.clevelandart.org/1924.195/1924.195_print.jpg | Early Morning After a Storm at Sea | Winslow Homer, 1900–1903
+https://openaccess-cdn.clevelandart.org/1923.1118/1923.1118_print.jpg | Wild Coast, Newport | Homer Dodge Martin, 1889
+https://openaccess-cdn.clevelandart.org/1957.423/1957.423_print.jpg | Gray Day on the Bay | William Merritt Chase, c. 1886
+https://openaccess-cdn.clevelandart.org/1960.81/1960.81_print.jpg | Water Lilies (Agapanthus) | Claude Monet, c. 1915–26
+https://openaccess-cdn.clevelandart.org/1916.1044/1916.1044_print.jpg | Gardener's House at Antibes | Claude Monet, 1888
+https://openaccess-cdn.clevelandart.org/1940.534/1940.534_print.jpg | Boats at Berck-sur-Mer | Édouard Manet, 1873
+https://openaccess-cdn.clevelandart.org/1986.73/1986.73_print.jpg | View of Bordeaux, from the Quai des Chartrons | Eugène Boudin, 1874
+https://openaccess-cdn.clevelandart.org/1951.323/1951.323_print.jpg | Villerville Seen from Le Ratier | Charles François Daubigny, 1855
+https://openaccess-cdn.clevelandart.org/1944.80/1944.80_print.jpg | Pond at Ville-d'Avray | Jean Baptiste Camille Corot, late 1860s
+https://openaccess-cdn.clevelandart.org/1963.91/1963.91_print.jpg | La Cervara, the Roman Campagna | Jean Baptiste Camille Corot, c. 1830–31
+https://openaccess-cdn.clevelandart.org/1980.5/1980.5_print.jpg | Capri | Jean Achille Benouville, c. 1845
+https://openaccess-cdn.clevelandart.org/1980.265/1980.265_print.jpg | Landscape at Saint-André, Near Marseilles | Paul Guigou, c. 1865
+https://openaccess-cdn.clevelandart.org/1993.236/1993.236_print.jpg | The Seine at Bas-Meudon | Johan Barthold Jongkind, 1865
+https://openaccess-cdn.clevelandart.org/1980.262/1980.262_print.jpg | Alpine Landscape: The Handegg, Switzerland | Jean-Léon Gérôme, 1850s
+https://openaccess-cdn.clevelandart.org/2019.76/2019.76_print.jpg | Feige Waterfall, Lysterfjord, Norway | Johan Christian Clausen Dahl, 1848
+https://openaccess-cdn.clevelandart.org/1942.647/1942.647_print.jpg | The Burning of the Houses of Lords and Commons | Joseph Mallord William Turner, 1835
+https://openaccess-cdn.clevelandart.org/1927.388/1927.388_print.jpg | A Winter Sky | George Inness, 1866 | winter
+https://openaccess-cdn.clevelandart.org/2008.287/2008.287_print.jpg | Winter Landscape | Jan Griffier, c. 1680–1718 | winter
+https://openaccess-cdn.clevelandart.org/1923.1339/1923.1339_print.jpg | The Park, Winter | Leon Kroll, 1923 | winter
+https://openaccess-cdn.clevelandart.org/1980.231/1980.231_print.jpg | Wild Boars in the Snow | Rosa Bonheur, c. 1872–77 | winter
+https://openaccess-cdn.clevelandart.org/1922.358/1922.358_print.jpg | Murol in the Snow | Victor Charreton, c. 1920 | winter
+https://openaccess-cdn.clevelandart.org/1922.1132/1922.1132_print.jpg | Maine Coast | Rockwell Kent, 1907 | winter
+https://openaccess-cdn.clevelandart.org/1964.420/1964.420_print.jpg | Panoramic View of the Alps, Les Dents du Midi | Gustave Courbet, 1877 | winter
+https://openaccess-cdn.clevelandart.org/2006.142.1/2006.142.1_print.jpg | Winter Scene with Plum Trees and Pheasants (1 of 2) | Kano Naonobu, early 1600s | winter
+https://openaccess-cdn.clevelandart.org/2006.142.2/2006.142.2_print.jpg | Winter Scene with Plum Trees and Pheasants (2 of 2) | Kano Naonobu, early 1600s | winter
+https://openaccess-cdn.clevelandart.org/1980.188.2/1980.188.2_print.jpg | Evening Snow Blending River and Sky | Tani Bunchō, 1788 | winter
+https://openaccess-cdn.clevelandart.org/1985.317/1985.317_print.jpg | Evening Snow at Kambara | Utagawa Hiroshige, 1833 | winter
+https://openaccess-cdn.clevelandart.org/1924.966/1924.966_print.jpg | Snow at the Gion Shrine | Utagawa Hiroshige, mid-1830s | winter
+https://openaccess-cdn.clevelandart.org/1965.526/1965.526_print.jpg | Central Park, Winter: The Skating Pond | Currier & Ives, 1862 | winter christmas
+https://openaccess-cdn.clevelandart.org/1942.1217.a/1942.1217.a_print.jpg | Christmas: Gathering Evergreens | Winslow Homer, 1858 | christmas
+https://openaccess-cdn.clevelandart.org/1942.1217.b/1942.1217.b_print.jpg | The Christmas Tree | Winslow Homer, 1858 | christmas
+https://openaccess-cdn.clevelandart.org/1942.1220/1942.1220_print.jpg | Christmas Out of Doors | Winslow Homer, 1858 | christmas
+https://openaccess-cdn.clevelandart.org/1942.1289/1942.1289_print.jpg | Christmas Belles | Winslow Homer, 1869 | christmas
+https://openaccess-cdn.clevelandart.org/1920.262/1920.262_print.jpg | Early Spring, California | Edward B. Butler, 1918 | spring
+https://openaccess-cdn.clevelandart.org/2012.72.1/2012.72.1_print.jpg | Spring and Autumn Farming: Spring | Kō Sūkoku, 1700s | spring
+https://openaccess-cdn.clevelandart.org/1954.603.1/1954.603.1_print.jpg | Irises (1 of 2) | Watanabe Shikō, 1700s | spring
+https://openaccess-cdn.clevelandart.org/1954.603.2/1954.603.2_print.jpg | Irises (2 of 2) | Watanabe Shikō, 1700s | spring
+https://openaccess-cdn.clevelandart.org/2021.132.1/2021.132.1_print.jpg | Flowers and Trees of the Four Seasons | Watanabe Shikō, early to mid-1700s | spring
+https://openaccess-cdn.clevelandart.org/1968.193.1/1968.193.1_print.jpg | Flowers and Grasses | Kitagawa Sōsetsu, mid-1600s | spring summer
+https://openaccess-cdn.clevelandart.org/1968.193.2/1968.193.2_print.jpg | Flowers and Grasses | Kitagawa Sōsetsu, mid-1600s | spring summer
+https://openaccess-cdn.clevelandart.org/1941.14/1941.14_print.jpg | Roses in a Vase | Pierre-Auguste Renoir, c. 1890 | spring summer
+https://openaccess-cdn.clevelandart.org/1951.356/1951.356_print.jpg | Edge of the Woods Near L'Hermitage, Pontoise | Camille Pissarro, 1879 | spring summer
+https://openaccess-cdn.clevelandart.org/1947.196/1947.196_print.jpg | Low Tide at Pourville, near Dieppe | Claude Monet, 1882 | summer
+https://openaccess-cdn.clevelandart.org/1917.63/1917.63_print.jpg | Beach Scene | Eugène Boudin, c. 1865–67 | summer
+https://openaccess-cdn.clevelandart.org/1926.1653/1926.1653_print.jpg | On the Beach, No. 3 | Maurice Prendergast, c. 1915–18 | summer
+https://openaccess-cdn.clevelandart.org/1975.20/1975.20_print.jpg | Landscape with Haywain | Worthington Whittredge, 1861 | summer
+https://openaccess-cdn.clevelandart.org/1939.234/1939.234_print.jpg | Harvest Time | George Inness, 1864 | summer
+https://openaccess-cdn.clevelandart.org/1994.106/1994.106_print.jpg | A Calm Watering Place | Alvan Fisher, 1816 | summer
+https://openaccess-cdn.clevelandart.org/2025.199/2025.199_print.jpg | A Mountain Stream | Julie H. Beers, 1870 | summer
+https://openaccess-cdn.clevelandart.org/1915.690/1915.690_print.jpg | Landscape near Granby, Connecticut | Hendrik Dirk Kruseman van Elten, 1870s | summer
+https://openaccess-cdn.clevelandart.org/1973.156.1/1973.156.1_print.jpg | Summer Night | Maruyama Ōkyo, 1784 | summer
+https://openaccess-cdn.clevelandart.org/1967.5/1967.5_print.jpg | An October Day in the White Mountains | John Frederick Kensett, 1854 | autumn
+https://openaccess-cdn.clevelandart.org/1917.1335/1917.1335_print.jpg | View of Schroon Mountain, After a Storm | Thomas Cole, 1838 | autumn
+https://openaccess-cdn.clevelandart.org/1956.578/1956.578_print.jpg | Sunny Autumn Day | George Inness, 1892 | autumn
+https://openaccess-cdn.clevelandart.org/1947.209/1947.209_print.jpg | The Large Plane Trees | Vincent van Gogh, 1889 | autumn
+https://openaccess-cdn.clevelandart.org/1924.198/1924.198_print.jpg | The Stubble Field | Henry Golden Dearth, c. 1909 | autumn
+https://openaccess-cdn.clevelandart.org/2000.4.1/2000.4.1_print.jpg | Autumn Evening with Full Moon on Musashino Plain (1 of 2) | Unknown artist, early 1600s | autumn
+https://openaccess-cdn.clevelandart.org/2000.4.2/2000.4.2_print.jpg | Autumn Evening with Full Moon on Musashino Plain (2 of 2) | Unknown artist, early 1600s | autumn
+https://openaccess-cdn.clevelandart.org/1984.43.1/1984.43.1_print.jpg | Susuki Grass (1 of 2) | Unknown artist, c. 1525 | autumn
+https://openaccess-cdn.clevelandart.org/1984.43.2/1984.43.2_print.jpg | Susuki Grass (2 of 2) | Unknown artist, c. 1525 | autumn
+https://openaccess-cdn.clevelandart.org/2012.72.2/2012.72.2_print.jpg | Spring and Autumn Farming: Autumn | Kō Sūkoku, 1700s | autumn

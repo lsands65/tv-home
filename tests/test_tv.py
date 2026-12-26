@@ -285,6 +285,91 @@ class Updating(OnTv):
         self.assertUpdated()
 
 
+class Art(OnTv):
+    """Paintings that come from the internet. The old version looks for them here instead of at a museum."""
+
+    SEASONS = "season always 01-01 12-31\n"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.server = tv.Releases()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.server.shutdown()
+        cls.server.server.server_close()
+
+    def setUp(self):
+        self.server.clear()
+        self.server.files["/pink.jpg"] = tv.PINK
+        self.server.files["/green.jpg"] = tv.GREEN
+
+    def tearDown(self):
+        self.assertNoCrash()
+
+    def publish(self, *lines):
+        text = self.SEASONS + "".join(f"http://10.0.2.2:{tv.PORT}/{line}\n" for line in lines)
+        self.server.files["/main/art/list.txt"] = text.encode()
+
+    def gallery(self):
+        tv.fresh(OLD)
+        tv.open_settings()
+        tv.row("Look")
+        key("DPAD_CENTER")
+        until("the other look", lambda: tv.shows("Look Gallery"))
+        key("BACK")
+        until("the panel to close", lambda: not tv.shows("Change background"))
+
+    def times(self, path):
+        return self.server.asked.count(path)
+
+    def test_a_painting_is_fetched_once_and_stays_without_internet(self):
+        self.publish("pink.jpg | Pink | Nobody, 2026")
+        self.gallery()
+        until("the painting", lambda: tv.middle() == "pink", 60)
+        self.server.files.clear()
+        tv.leave()
+        tv.shell(f"am force-stop {PACKAGE}")
+        tv.go_home()
+        until("the painting again", lambda: tv.middle() == "pink", 60)
+        self.assertEqual(1, self.times("/pink.jpg"))
+
+    def test_only_paintings_of_the_season_are_fetched(self):
+        # A season of one day, half a year from now.
+        away = time.strftime("%m-15", time.gmtime(time.time() + 182 * 86400))
+        self.SEASONS = f"season always 01-01 12-31\nseason away {away} {away}\n"
+        self.publish("pink.jpg | Pink | Nobody, 2026 | always", "green.jpg | Green | Nobody, 2026 | away")
+        self.gallery()
+        until("the painting", lambda: tv.middle() == "pink", 60)
+        time.sleep(5)
+        self.assertEqual(0, self.times("/green.jpg"))
+
+    def test_the_screensaver_shows_and_names_it(self):
+        self.publish("green.jpg | Green | Nobody, 2026")
+        tv.fresh(OLD)
+        tv.dock_to("More apps")
+        key("DPAD_CENTER")
+        until("the other apps", lambda: tv.shows("Screensaver"))
+        for _ in range(12):
+            if tv.selected() == "Screensaver":
+                break
+            key("DPAD_RIGHT")
+        key("DPAD_CENTER")
+        until("the painting", lambda: tv.middle() == "green", 60)
+        until("its name", lambda: tv.shows("Nobody, 2026"), 60)
+        key("DPAD_LEFT")
+        until("Home", lambda: tv.shows("Settings"))
+
+    def test_without_a_list_or_with_a_broken_picture_there_are_the_built_in_ones(self):
+        self.server.files["/pink.jpg"] = b"<html>Sign in to this Wi-Fi</html>"
+        self.publish("pink.jpg | Pink | Nobody, 2026", "gone.jpg | Gone | Nobody, 2026")
+        self.gallery()
+        until("both to be asked for", lambda: self.times("/pink.jpg") and self.times("/gone.jpg"), 60)
+        time.sleep(3)
+        self.assertEqual("other", tv.middle())
+        self.assertTrue(tv.shows("More apps"))
+
+
 class FromStable(OnTv):
     """What happens on the TVs of people who have the stable version now."""
 

@@ -31,6 +31,7 @@ enum class Look(
     ),
     GALLERY(
         label = "Gallery",
+        // Only for a TV without internet. The others come from art/Paintings.kt.
         scenes = listOf(
             "hudson-river", "lake-george", "sunset-on-the-river", "light-on-the-sea", "wooded-landscape", "herdsmen",
         ).map { Scene(backdrop = "gallery/$it.jpg") },
@@ -53,7 +54,7 @@ enum class Look(
     }
 }
 
-/** One background. [cutout] is drawn in front of the clock; [glass] is the same picture, blurred ahead of time. */
+/** One background. [backdrop] is in the app's assets, or a file if it starts with a slash. [cutout] is drawn in front of the clock; [glass] is the same picture, blurred ahead of time. */
 data class Scene(
     val backdrop: String,
     val cutout: String? = null,
@@ -144,6 +145,9 @@ object Motion {
 
     const val SAVER_FADE = 1800L
     const val SAVER_PICTURE = 45_000L
+
+    /** How long the name of a painting stays. */
+    const val SAVER_CAPTION = 8_000L
 }
 
 object Ink {

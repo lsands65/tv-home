@@ -60,12 +60,12 @@ class HomeSettings(context: Context) {
         get() = saved.getInt("saver_index", 0)
         set(value) = saved.edit().putInt("saver_index", value).apply()
 
-    /** Which of the look's scenes is showing, and since when. */
-    fun sceneIndex(look: Look) = saved.getInt("scene_${look.name}", 0).mod(look.scenes.size)
+    /** How often the look's background has changed, which says which one is showing, and since when. */
+    fun sceneTurn(look: Look) = saved.getInt("scene_${look.name}", 0)
     val sceneSince get() = saved.getLong("scene_since", 0L)
 
-    fun setScene(look: Look, index: Int, now: Long) =
-        saved.edit().putInt("scene_${look.name}", index).putLong("scene_since", now).apply()
+    fun setScene(look: Look, turn: Int, now: Long) =
+        saved.edit().putInt("scene_${look.name}", turn).putLong("scene_since", now).apply()
 
     companion object {
         val STARTING_DOCK = listOf(
