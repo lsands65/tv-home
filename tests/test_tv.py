@@ -156,6 +156,13 @@ class Using(OnTv):
         # It is the last one, so the button is right beside it. Two places to the left, it is not.
         self.menu_of("Screensaver")
         tv.picture(PICTURES, "menu")
+        # Above the tile and its ring, with its middle over the tile's.
+        name, tile = sorted(tv.places("Screensaver"), key=lambda place: place[1])
+        line, hint = tv.places("Hide")[0], tv.places("Left or Right, then OK")[0]
+        print("Menu:", name, line, hint, "tile:", tile, flush=True)
+        self.assertLess(name[3], line[1])
+        self.assertLessEqual(hint[3], tile[1] + 56)
+        self.assertAlmostEqual((line[0] + line[2]) / 2, (tile[0] + tile[2]) / 2, delta=8)
         self.choose("Move")
         until("how to move it", lambda: tv.shows("Left or Right, then OK"))
         key("DPAD_LEFT", "DPAD_LEFT")
