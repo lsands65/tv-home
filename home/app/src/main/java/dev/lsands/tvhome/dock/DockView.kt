@@ -102,6 +102,17 @@ class DockView(context: Context, type: Type) : ViewGroup(context) {
         if (state.move(by)) animate(morph = false)
     }
 
+    /** Whether [tile] itself is on screen, and not behind the More apps button. */
+    fun isInView(tile: Tile) = trackOf(tile) != null
+
+    /** Where [tile] is right now, or the More apps button if it is behind that. */
+    fun faceOf(tile: Tile) = Landing.face((trackOf(tile) ?: button).view.pose, look.dock.top)
+
+    fun iconOf(tile: Tile) = art.iconFor(tile)
+
+    private fun trackOf(tile: Tile) =
+        (if (state.isOpen) moreTracks else dockTracks).firstOrNull { it.view.tile?.key == tile.key && it.view.pose.alpha > 0f }
+
     fun open() {
         if (state.open()) animate(morph = true)
     }

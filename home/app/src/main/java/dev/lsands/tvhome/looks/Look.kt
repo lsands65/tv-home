@@ -140,6 +140,12 @@ object Motion {
     const val LEAVE_SCALE = .55f
     const val ENTER_SCALE = .35f
 
+    /** Coming back from an app. The delay lets Home's first picture reach the screen, so the start is seen. */
+    const val COME_BACK = 480L
+    const val COME_BACK_DELAY = 50L
+    const val COME_BACK_SCENERY = 1.07f
+    const val COME_BACK_ROWS = .93f
+
     const val SCENE_FADE = 1200L
     const val PANEL = 260L
 

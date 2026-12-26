@@ -31,7 +31,7 @@ in this folder, committed, pushed and then released.
 | `looks/` | Every color, size and timing |
 | `art/` | Which paintings this week has, and fetching, keeping and removing them |
 | `scene/` | Background, clock, and when the background changes |
-| `dock/` | The row of tiles and the More apps animation |
+| `dock/` | The row of tiles, the More apps animation, and coming back from an app |
 | `tiles/` | One tile, and which tiles go where |
 | `watch/` | The Keep watching cards |
 | `saver/` | The screensaver |
@@ -44,6 +44,7 @@ in this folder, committed, pushed and then released.
 Keep it fast: nothing runs while another app is in front, the timers are the clock (once a minute) and
 the screensaver, pictures are decoded at
 the size they are shown, glass is a picture blurred ahead of time, and animations only move, scale and fade.
+Coming back from an app draws one more thing, a card that shrinks into the app's tile, for half a second.
 
 ## Install
 

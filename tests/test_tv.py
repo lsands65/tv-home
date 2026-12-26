@@ -60,7 +60,8 @@ class Using(OnTv):
         key("BACK")
         until("the dock", lambda: tv.shows("Steam Deck") and not tv.shows("Screensaver"))
 
-    def test_an_app_opens_from_more_apps(self):
+    def open_an_app(self):
+        """Opens one from More apps, the way a person does."""
         tv.dock_to("More apps")
         key("DPAD_CENTER")
         until("the other apps", lambda: tv.shows("Screensaver"))
@@ -73,7 +74,26 @@ class Using(OnTv):
             self.skipTest("This TV has no other apps")
         key("DPAD_CENTER")
         until("the app", lambda: not tv.in_front().startswith(PACKAGE + "/"))
+
+    def test_an_app_opens_from_more_apps(self):
+        self.open_an_app()
         tv.go_home()
+
+    def test_nothing_of_the_app_stays_over_home_after_coming_back(self):
+        until("the dock", lambda: tv.shows("More apps"))
+        time.sleep(3)
+        # Places with only background, away from the clock and the dock.
+        background = lambda: [tv.pixels(8, 5)[at] for at in (0, 1, 6, 7, 8, 15)]
+        before = background()
+        self.open_an_app()
+        tv.go_home()
+        time.sleep(2)
+        for old, new in zip(before, background()):
+            self.assertLess(max(abs(a - b) for a, b in zip(old, new)), 12, f"{old} became {new}")
+        # Buttons in the middle of the animation.
+        self.open_an_app()
+        key("HOME", "DPAD_RIGHT", "DPAD_LEFT", "HOME", pause=0)
+        until("the dock", lambda: tv.shows("More apps") and not tv.shows("Screensaver"))
 
     def test_every_settings_page_opens_and_goes_back(self):
         tv.open_settings()

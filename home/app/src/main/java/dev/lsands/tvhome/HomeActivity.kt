@@ -22,6 +22,7 @@ import dev.lsands.tvhome.data.TvInputs
 import dev.lsands.tvhome.data.WatchList
 import dev.lsands.tvhome.deck.WakeOnLan
 import dev.lsands.tvhome.dock.DockView
+import dev.lsands.tvhome.dock.ReturnView
 import dev.lsands.tvhome.looks.Cards
 import dev.lsands.tvhome.looks.Look
 import dev.lsands.tvhome.looks.Motion
@@ -68,6 +69,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
     private lateinit var splash: SteamSplash
     private lateinit var watchRow: WatchRowView
     private lateinit var saver: SaverView
+    private lateinit var comeBack: ReturnView
 
     private lateinit var artWorker: ExecutorService
     private lateinit var museumWorker: ExecutorService
@@ -79,6 +81,10 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
     private var apps: List<Tile> = emptyList()
     private var plain = false
     private var started = false
+
+    /** What was opened from Home last, until Home is back. */
+    private var opened: Tile? = null
+    private var isBack = false
     private var screenWidth = 0
     private var deckDialog: AlertDialog? = null
 
@@ -142,6 +148,8 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         root.defaultFocusHighlightEnabled = false
         root.descendantFocusability = FrameLayout.FOCUS_BLOCK_DESCENDANTS
         for (part in arrayOf<View>(scene, watchRow, dock, panel, splash, saver)) root.addView(part)
+        comeBack = ReturnView(this, dock, scene, listOf(watchRow, dock))
+        root.addView(comeBack)
         setContentView(root)
         root.requestFocus()
 
@@ -162,6 +170,20 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         refreshApps()
         refreshRows()
         waitForSaver()
+        isBack = true
+    }
+
+    /** By now Home knows whether it was the Home button that brought it back, and where the dock is. */
+    override fun onResume() {
+        super.onResume()
+        if (plain || !isBack) return
+        isBack = false
+        // Not the first time: there is no dock to come back to yet.
+        if (dock.alpha == 1f) {
+            dock.settle()
+            comeBack.play(opened)
+        }
+        opened = null
     }
 
     override fun onStop() {
@@ -176,6 +198,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         deckDialog?.dismiss()
         stopSaver()
         main.removeCallbacks(startSaver)
+        comeBack.stop()
         dock.settle()
         watchRow.settle()
         scene.stop()
@@ -309,6 +332,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
     private fun start(intent: Intent): Boolean {
         try {
             startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            opened = dock.selected
             return true
         } catch (e: ActivityNotFoundException) {
             refreshApps()
@@ -342,6 +366,8 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         val id = settings.steamInput
         if (id == null || !inputs.switchTo(id)) {
             splash.show("The TV did not switch inputs", "Press Back, then check Steam Deck input in Settings")
+        } else {
+            opened = dock.selected
         }
     }
 
