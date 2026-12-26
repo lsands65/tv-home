@@ -291,6 +291,25 @@ class Updating(OnTv):
         self.assertIn("Gallery", tv.row("Look"))
         self.assertNoCrash()
 
+    def test_without_permission_it_waits_for_a_person(self):
+        self.releases.put("stable", self.new, self.code)
+        tv.fresh(OLD)
+        tv.allow_updates(False)
+        self.wait_until_ready()
+        tv.leave()
+        time.sleep(15)
+        self.assertEqual(1, tv.version())
+        tv.open_updates()
+        self.assertIn("Allow", tv.row("Install by themselves"))
+        key("DPAD_CENTER")
+        until("the TV's own page", lambda: not tv.in_front().startswith(PACKAGE + "/"))
+        # What the switch on that page does.
+        tv.allow_updates(True)
+        tv.go_home()
+        tv.leave()
+        self.assertUpdated()
+        self.assertNoCrash()
+
     def test_beta_goes_only_to_a_tv_that_chose_it(self):
         self.releases.put("beta", self.new, self.code)
         tv.fresh(OLD)

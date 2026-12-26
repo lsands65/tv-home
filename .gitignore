@@ -16,5 +16,6 @@ work/
 
 __pycache__/
 test-proof/
+test-pictures/
 emulator.log
 .DS_Store

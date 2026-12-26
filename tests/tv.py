@@ -110,10 +110,15 @@ def only_home():
             print("Switched off:", package, shell(f"pm disable-user --user 0 {package}", check=False), flush=True)
 
 
+def allow_updates(allowed):
+    shell(f"appops set {PACKAGE} REQUEST_INSTALL_PACKAGES {'allow' if allowed else 'default'}")
+
+
 def fresh(apk):
-    """TV Home as on the day it was put on the TV, as its Home app beside the TV's own launcher."""
+    """TV Home as on the day it was put on the TV, the way docs/install-on-another-tv.md does it."""
     adb("uninstall", PACKAGE, check=False)
     install(apk, "-g")
+    allow_updates(True)
     shell(f"cmd package set-home-activity {HOME}")
     only_home()
     adb("logcat", "-c", check=False)
@@ -198,7 +203,7 @@ def keep_proof(folder, name):
     log = adb("logcat", "-d", check=False)
     (folder / f"{name}.log").write_text(log)
     # The part that matters, where it can be read without downloading anything.
-    wanted = [line for line in log.splitlines() if re.search(r"Updater|AndroidRuntime|InstallerSession|ANR in|lowmemorykiller", line)]
+    wanted = [line for line in log.splitlines() if re.search(r" Updater |E AndroidRuntime|PackageInstaller|ANR in|lowmemorykiller", line)]
     print(f"--- {name}", *[line[:250] for line in wanted[-25:]], "---", sep="\n", flush=True)
 
 
