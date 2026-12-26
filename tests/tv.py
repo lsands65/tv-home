@@ -35,7 +35,7 @@ def until(what, look, seconds=30, pause=1.0):
         if found:
             return found
         if time.monotonic() > end:
-            raise AssertionError(f"Waited {seconds} s for {what}. On screen: {in_front()}, {labels()}")
+            raise AssertionError(f"Waited {seconds} s for {what}. On screen: {in_front()}, {labels()[:25]}")
         time.sleep(pause)
 
 
@@ -94,11 +94,21 @@ def install(apk, *flags):
         raise AssertionError(f"Could not install {apk}: {said}")
 
 
+def only_home():
+    """Google's launcher keeps the Home button whatever is chosen, so it is switched off, as on the first TV."""
+    found = shell("cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME")
+    for package in sorted(set(re.findall(r"^\s*([\w.]+)/", found, re.M))):
+        # The one in Settings only fills in while the TV starts.
+        if package not in (PACKAGE, "com.android.tv.settings"):
+            print("Switched off:", package, shell(f"pm disable-user --user 0 {package}", check=False), flush=True)
+
+
 def fresh(apk):
     """TV Home as on the day it was put on the TV, as its Home app beside the TV's own launcher."""
     adb("uninstall", PACKAGE, check=False)
     install(apk, "-g")
     shell(f"cmd package set-home-activity {HOME}")
+    only_home()
     adb("logcat", "-c", check=False)
     adb("logcat", "-b", "crash", "-c", check=False)
     go_home()

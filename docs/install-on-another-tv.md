@@ -120,7 +120,8 @@ adb -s <tv> shell dumpsys activity activities | grep -E "mFocusedApp|ResumedActi
 It should name `dev.lsands.tvhome/.HomeActivity`. Then ask them to restart the TV when it suits them, and check again.
 
 **If something else comes up**, put the old Home back with the command under [Undo](#undo) before anything else. Some
-firmware does not let another app be Home. TV Home still works as an app the owner opens.
+firmware does not let another app be Home: on Google's own Android TV 14, its launcher keeps the Home button and the
+command still says `Success`. TV Home still works as an app the owner opens.
 
 - If `com.google.android.tungsten.setupwraith/.RecoveryActivity` is in front, **do not restart the TV**. On one model
   that erased it. Make sure the old launcher is enabled and is Home first.
