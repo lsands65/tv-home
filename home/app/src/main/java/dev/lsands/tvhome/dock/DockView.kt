@@ -43,7 +43,8 @@ class DockView(context: Context, type: Type) : ViewGroup(context) {
     private var dockTracks: List<Track> = emptyList()
     private var moreTracks: List<Track> = emptyList()
 
-    private var morphing = false
+    private var travel = Travel.FOCUS
+    private var bandAlphaFrom = 1f
     private var bandFrom = 0f
     private var bandTo = 0f
     private var turnFrom = 0f
@@ -61,11 +62,31 @@ class DockView(context: Context, type: Type) : ViewGroup(context) {
     /** The middle of the selected tile once it is at rest, on a 1920-wide screen. */
     val selectedCenter get() = plan.selectedCenter
 
-    /** The selected tile's name, which makes room for the menu. */
-    var isNamed = true
+    enum class Mode {
+        PLAIN,
+
+        /** The selected tile has its menu open, and the others step back. */
+        MENU,
+
+        /** The selected tile can be moved, and the others jiggle. */
+        MOVING,
+    }
+
+    var mode = Mode.PLAIN
         set(value) {
+            if (field == value) return
             field = value
-            label.visibility = if (value) VISIBLE else INVISIBLE
+            label.visibility = if (value == Mode.PLAIN) VISIBLE else INVISIBLE
+            jiggle()
+            animate(Travel.SPRING)
+        }
+
+    /** OK is down on the selected tile. */
+    var isHeld = false
+        set(value) {
+            if (field == value) return
+            field = value
+            animate(Travel.SPRING)
         }
 
     init {
@@ -98,7 +119,7 @@ class DockView(context: Context, type: Type) : ViewGroup(context) {
         state.set(arrangement)
         if (closeOn != null) state.closeOn(closeOn)
         fill()
-        animate(morph = state.isOpen != wasOpen)
+        animate(if (state.isOpen != wasOpen) Travel.MORPH else Travel.SPRING)
     }
 
     /** A tile keeps its view, also when it goes from one row to the other. */
@@ -111,6 +132,11 @@ class DockView(context: Context, type: Type) : ViewGroup(context) {
         dockTracks = tracksFor(state.dock)
         moreTracks = tracksFor(state.more)
         for (gone in old.values) removeView(gone.view)
+        jiggle()
+    }
+
+    private fun jiggle() = dockTracks.forEachIndexed { i, track ->
+        track.view.jiggle(mode == Mode.MOVING && track.view.tile?.key != state.selected.key, i)
     }
 
     /** False while the selection is somewhere else, which leaves the dock without a ring. */
@@ -118,55 +144,58 @@ class DockView(context: Context, type: Type) : ViewGroup(context) {
         set(value) {
             if (field == value) return
             field = value
-            animate(morph = false)
+            animate(Travel.FOCUS)
         }
 
     /** Left or right. */
     fun move(by: Int) {
-        if (state.move(by)) animate(morph = false)
+        if (state.move(by)) animate(Travel.FOCUS)
     }
 
     fun open() {
-        if (state.open()) animate(morph = true)
+        if (state.open()) animate(Travel.MORPH)
     }
 
     fun close() {
-        if (state.close()) animate(morph = true)
+        if (state.close()) animate(Travel.MORPH)
     }
 
     fun reset() {
         val wasOpen = state.isOpen
         state.reset()
-        animate(morph = wasOpen)
+        animate(if (wasOpen) Travel.MORPH else Travel.FOCUS)
     }
 
     /** Jumps to rest, so nothing keeps moving behind another app. */
     fun settle() {
+        isHeld = false
         clock.cancel()
-        aim(morph = false)
+        aim(Travel.FOCUS)
         step(Float.MAX_VALUE)
         band.stop()
     }
 
-    private fun animate(morph: Boolean) {
+    private fun animate(travel: Travel) {
         clock.cancel()
-        aim(morph)
-        val length = if (morph) {
+        aim(travel)
+        val length = if (travel == Travel.MORPH) {
             Motion.MORPH + maxOf(
                 dockTracks.maxOfOrNull { it.delay } ?: 0f, moreTracks.maxOfOrNull { it.delay } ?: 0f, Motion.LABEL_HIDDEN,
             )
         } else {
-            Motion.FOCUS
+            travel.length
         }
         clock.setFloatValues(0f, length)
         clock.duration = length.toLong()
         clock.start()
     }
 
-    private fun aim(morph: Boolean) {
-        morphing = morph
+    private fun aim(travel: Travel) {
+        this.travel = travel
+        val morph = travel == Travel.MORPH
+        bandAlphaFrom = band.alpha
         dockTracks.forEachIndexed { i, it -> it.aim(rest(plan.dockTile(i)), if (morph) plan.dockDelay(i) else 0f) }
-        moreTracks.forEachIndexed { i, it -> it.aim(plan.moreTile(i), if (morph) plan.moreDelay(i) else 0f) }
+        moreTracks.forEachIndexed { i, it -> it.aim(rest(plan.moreTile(i)), if (morph) plan.moreDelay(i) else 0f) }
         button.aim(rest(plan.button()), 0f)
         bandFrom = band.from
         bandTo = band.to
@@ -176,13 +205,24 @@ class DockView(context: Context, type: Type) : ViewGroup(context) {
         label.translationX = plan.selectedCenter * s - LABEL_WIDTH * s / 2
     }
 
-    private fun rest(pose: Pose) = if (isActive || pose.focus == 0f) pose else pose.copy(scale = 1f, focus = 0f)
+    /** The pose, given what is going on. */
+    private fun rest(pose: Pose) = when {
+        pose.alpha == 0f -> pose
+        pose.focus == 0f -> if (mode == Mode.MENU) pose.copy(alpha = Tiles.DIMMED) else pose
+        !isActive -> pose.copy(scale = 1f, focus = 0f)
+        isHeld -> pose.copy(scale = pose.scale * Tiles.HELD_SCALE)
+        // The ring is on the menu now.
+        mode == Mode.MENU -> pose.copy(focus = 0f)
+        else -> pose
+    }
 
     private fun step(time: Float) {
-        dockTracks.forEach { it.step(time, morphing) }
-        moreTracks.forEach { it.step(time, morphing) }
-        button.step(time, morphing)
+        val morphing = travel == Travel.MORPH
+        dockTracks.forEach { it.step(time, travel) }
+        moreTracks.forEach { it.step(time, travel) }
+        button.step(time, travel)
 
+        this.band.alpha = mix(bandAlphaFrom, if (mode == Mode.MENU) Tiles.DIMMED else 1f, Easing.FOCUS.at(time / Motion.FOCUS))
         val bandTime = if (morphing) Motion.MORPH else Motion.FOCUS
         val band = Easing.BAND.at(time / bandTime)
         this.band.setEdges(
@@ -221,6 +261,13 @@ class DockView(context: Context, type: Type) : ViewGroup(context) {
         view.layout(left, top, left + view.measuredWidth, top + view.measuredHeight)
     }
 
+    /** The kinds of movement: along the row, between the rows, and with a bounce. */
+    private enum class Travel(val curve: Curve, val length: Float, val fade: Float) {
+        FOCUS(Easing.FOCUS, Motion.FOCUS, Motion.FOCUS),
+        MORPH(Easing.MORPH, Motion.MORPH, Motion.MORPH_FADE),
+        SPRING(Spring, Motion.SPRING, Motion.FOCUS),
+    }
+
     /** One tile's journey from where it was to where it belongs. */
     private class Track(val view: TileView) {
         private var from = view.pose
@@ -236,10 +283,10 @@ class DockView(context: Context, type: Type) : ViewGroup(context) {
             this.delay = delay
         }
 
-        fun step(time: Float, morph: Boolean) {
+        fun step(time: Float, travel: Travel) {
             val t = time - delay
-            val move = if (morph) Easing.MORPH.at(t / Motion.MORPH) else Easing.FOCUS.at(t / Motion.FOCUS)
-            val fade = Easing.FOCUS.at(t / if (morph) Motion.MORPH_FADE else Motion.FOCUS)
+            val move = travel.curve.at(t / travel.length)
+            val fade = Easing.FOCUS.at(t / travel.fade)
             view.apply(
                 x = mix(from.x, to.x, move),
                 scale = mix(from.scale, to.scale, move),
@@ -256,6 +303,6 @@ class DockView(context: Context, type: Type) : ViewGroup(context) {
         /** Wide enough for a full row and the overshoot. */
         const val BAND_WIDTH = Tiles.MAX_IN_ROW * Tiles.STEP + 2 * Tiles.BAND_PADDING + 80f
 
-        fun mix(a: Float, b: Float, t: Float) = if (t >= 1f) b else a + (b - a) * t
+        fun mix(a: Float, b: Float, t: Float) = if (t == 1f) b else a + (b - a) * t
     }
 }

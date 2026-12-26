@@ -1,5 +1,7 @@
 package dev.lsands.tvhome
 
+import dev.lsands.tvhome.scene.Softener
+import dev.lsands.tvhome.dock.Spring
 import dev.lsands.tvhome.data.HdmiInput
 import dev.lsands.tvhome.data.SavedApp
 import dev.lsands.tvhome.data.TvInputs
@@ -82,5 +84,25 @@ class SmallPartsTest {
                 assertTrue(path, File(assets, path).isFile)
             }
         }
+    }
+
+    @Test
+    fun `a spring ends where it should, after going a little too far`() {
+        val way = (0..100).map { Spring.at(it / 100f) }
+        assertEquals(0f, way.first(), 0f)
+        assertEquals(1f, way.last(), 0f)
+        assertEquals(1f, way[99], .01f)
+        assertTrue(way.max() in 1.02f..1.1f)
+    }
+
+    @Test
+    fun `softening evens out a picture and keeps its size and colors`() {
+        val white = 0xFFFFFFFF.toInt()
+        assertTrue(Softener.soften(IntArray(12 * 5) { white }, 12, 5, 2).all { it == white })
+        val soft = Softener.soften(IntArray(40 * 20) { if (it % 40 < 20) white else 0xFF000000.toInt() }, 40, 20, 3)
+        assertEquals(800, soft.size)
+        assertEquals(white, soft[0])
+        assertEquals(0xFF000000.toInt(), soft[39])
+        assertTrue(soft[20] and 255 in 60..195)
     }
 }

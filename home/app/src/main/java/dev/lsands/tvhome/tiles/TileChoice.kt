@@ -1,12 +1,12 @@
 package dev.lsands.tvhome.tiles
 
-/** What holding OK on a tile offers. [hint] says what will happen, before it does. No Android in here. */
-enum class TileChoice(val label: String, val hint: String) {
-    MOVE("Move", "Left or Right, then OK"),
-    ADD("Add to dock", "At the end of the row"),
+/** What holding OK on a tile offers, and a [note] where that needs one. No Android in here. */
+enum class TileChoice(val label: String, val note: String = "") {
+    MOVE("Move"),
+    ADD("Add to dock"),
     FULL("Add to dock", "The dock is full"),
-    REMOVE("Take off the dock", "It stays under More apps"),
-    HIDE("Hide", "Settings can bring it back");
+    REMOVE("Take off the dock"),
+    HIDE("Hide", "Bring it back in Settings");
 
     companion object {
         /**

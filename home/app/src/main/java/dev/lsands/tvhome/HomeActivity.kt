@@ -112,7 +112,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         screenWidth = resources.displayMetrics.widthPixels
         worker = Executors.newSingleThreadExecutor()
         inputs = TvInputs(this)
-        loader = SceneLoader(assets, worker, main)
+        loader = SceneLoader(assets, worker, main, soften = true)
         catalog = AppCatalog(this, worker, main, TileArt.iconPixels(Look.scaleFor(screenWidth)))
 
         // Left out of the TV's backup: they stay on this TV, and would not fit in it.
@@ -139,7 +139,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         root.isFocusableInTouchMode = true
         root.defaultFocusHighlightEnabled = false
         root.descendantFocusability = FrameLayout.FOCUS_BLOCK_DESCENDANTS
-        for (part in arrayOf<View>(scene, watchRow, dock, menu, panel, splash, saver)) root.addView(part)
+        for (part in arrayOf<View>(scene, watchRow, menu.backdrop, dock, menu, panel, splash, saver)) root.addView(part)
         setContentView(root)
         root.requestFocus()
 
@@ -175,6 +175,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         stopSaver()
         main.removeCallbacks(startSaver)
         closeMenu()
+        menu.settle()
         dock.settle()
         watchRow.settle()
         scene.stop()
@@ -212,6 +213,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
             loader.cancel()
             scene.clear()
             dock.setGlass(null)
+            menu.backdrop.picture = null
             watchRow.setLook(settings.look, null)
         }
     }
@@ -233,7 +235,10 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
             // These act when the button is let go, so the app that opens never sees half a press.
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_BUTTON_B,
-            -> event.startTracking()
+            -> {
+                event.startTracking()
+                if (event.repeatCount == 0 && isOk(keyCode)) dock.isHeld = dockIsInCharge
+            }
             else -> return super.onKeyDown(keyCode, event)
         }
         return true
@@ -241,12 +246,18 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
 
     /** Held long enough for the menu. Letting go then does nothing. Anywhere else, holding OK is the same as pressing it. */
     override fun onKeyLongPress(keyCode: Int, event: KeyEvent): Boolean {
-        if (plain || keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_BUTTON_B) return false
-        if (saver.isOn || splash.isShowing || panel.isShowing || menu.isShowing || watchRow.isActive) return false
+        if (plain || !isOk(keyCode) || !dockIsInCharge) return false
         return openMenu(dock.selected)
     }
 
+    private fun isOk(keyCode: Int) = keyCode != KeyEvent.KEYCODE_BACK && keyCode != KeyEvent.KEYCODE_BUTTON_B
+
+    /** Whether OK is for the selected tile. */
+    private val dockIsInCharge
+        get() = !saver.isOn && !splash.isShowing && !panel.isShowing && !menu.isShowing && !watchRow.isActive
+
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (!plain && isOk(keyCode)) dock.isHeld = false
         if (plain || !event.isTracking || event.isCanceled) return super.onKeyUp(keyCode, event)
         when (keyCode) {
             KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_BUTTON_B -> back()
@@ -321,14 +332,15 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
     private fun openMenu(tile: Tile): Boolean {
         val choices = TileChoice.of(tile, dock.tiles, SettingsPages.DOCK_LIMIT)
         if (choices.isEmpty()) return false
-        dock.isNamed = false
+        dock.isHeld = false
+        dock.mode = DockView.Mode.MENU
         menu.show(tile, choices, dock.selectedCenter, settings.look.dock.top)
         return true
     }
 
     private fun closeMenu() {
         menu.hide()
-        dock.isNamed = true
+        dock.mode = DockView.Mode.PLAIN
     }
 
     private fun choose() {
@@ -336,7 +348,10 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         val choice = menu.selected
         when {
             key == null || menu.isMoving -> closeMenu()
-            choice == TileChoice.MOVE -> menu.startMoving()
+            choice == TileChoice.MOVE -> {
+                dock.mode = DockView.Mode.MOVING
+                menu.startMoving(dock.selectedCenter)
+            }
             choice == TileChoice.FULL -> Unit
             else -> {
                 closeMenu()
@@ -412,6 +427,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         loader.load(look.scenes[settings.sceneIndex(look)], screenWidth) { loaded ->
             scene.show(look, loaded)
             dock.setGlass(loaded.glass)
+            menu.backdrop.picture = loaded.soft
             dock.setLook(look)
             watchRow.setLook(look, loaded.glass)
             if (!started) {

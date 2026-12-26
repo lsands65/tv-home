@@ -76,6 +76,11 @@ object Tiles {
     const val GAP = 26f
     const val STEP = SIZE + GAP
     const val FOCUS_SCALE = 1.14f
+
+    /** While OK is down, and the other tiles while one has its menu open. */
+    const val HELD_SCALE = .9f
+    const val DIMMED = .22f
+    const val JIGGLE_DEGREES = 1.7f
     const val RING = 5f
 
     /** Dark space between a tile and its ring, so the ring shows around white tiles too. */
@@ -120,10 +125,13 @@ object Cards {
 /** The menu that holding OK on a tile opens. */
 object Menu {
     const val WIDTH = 420f
-    const val LINE = 68f
-    const val PADDING = 14f
+    const val LINE = 76f
+    const val PADDING = 12f
     const val TEXT_INSET = 22f
-    const val RADIUS = 34f
+    const val RADIUS = 38f
+
+    /** How small it is when it comes out of its tile. */
+    const val SCALE_FROM = .25f
 
     /** From its bottom to the top of the dock, and the least room beside it. */
     const val ABOVE_DOCK = 40f
@@ -154,7 +162,14 @@ object Motion {
 
     const val SCENE_FADE = 1200L
     const val PANEL = 260L
-    const val MENU = 180L
+
+    const val SPRING = 480f
+    const val VANISH = 200f
+    const val SOFT = 260L
+
+    /** Half a swing of a tile that can be moved, and how many before it rests if nobody does. */
+    const val JIGGLE = 125L
+    const val JIGGLES = 480
 
     const val SAVER_FADE = 1800L
     const val SAVER_PICTURE = 45_000L
@@ -173,5 +188,12 @@ object Ink {
     const val CARD_DETAIL = 0xDBFFFFFF.toInt()
     const val BAR = 0x47FFFFFF
     const val GLASS_TINT = 0x570A0E1A
+    const val MENU = 0xC72A2E3A.toInt()
+    const val MENU_ALONE = 0xF0262A35.toInt()
+    const val MENU_EDGE = 0x26FFFFFF
+    const val RED = 0xFFFF7A70.toInt()
+    const val RED_ON_WHITE = 0xFFD70015.toInt()
+    const val SOFT_SHADE = 0x59060912
+    const val SOFT_SHADE_ALONE = 0xB3060912.toInt()
     const val SPLASH = 0xFF06080E.toInt()
 }
