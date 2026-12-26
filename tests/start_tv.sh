@@ -11,10 +11,15 @@ mkdir -p "$ANDROID_AVD_HOME"
 # "yes" ends with an error once nobody listens any more, which is fine.
 (yes 2>/dev/null || true) | "$bin/sdkmanager" --install "$image" emulator platform-tools > /dev/null
 echo no | "$bin/avdmanager" create avd --force --name tv --package "$image" --device tv_1080p
+# The TV trusts the key that is there when it starts, so that has to be made first.
+adb="$ANDROID_HOME/platform-tools/adb"
+"$adb" kill-server 2>/dev/null || true
+[ -f "$HOME/.android/adbkey" ] || "$adb" keygen "$HOME/.android/adbkey"
+[ -f "$HOME/.android/adbkey.pub" ] || "$adb" pubkey "$HOME/.android/adbkey" > "$HOME/.android/adbkey.pub"
+"$adb" start-server
 "$ANDROID_HOME/emulator/emulator" -avd tv -no-window -no-audio -no-boot-anim -no-snapshot \
   -gpu swiftshader_indirect -memory 3072 -partition-size 4096 > emulator.log 2>&1 &
 
-adb="$ANDROID_HOME/platform-tools/adb"
 for _ in $(seq 150); do
   if [ "$("$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then
     echo "The TV is on: Android $("$adb" shell getprop ro.build.version.release)"
