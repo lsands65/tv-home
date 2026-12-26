@@ -41,7 +41,8 @@ computer that has the `.tv-home` folder, with the [GitHub CLI](https://cli.githu
 ```
 $k = "$HOME\.tv-home"
 [Convert]::ToBase64String([IO.File]::ReadAllBytes("$k\signing.jks")) | gh secret set SIGNING_KEY -R lsands65/tv-home
-((Get-Content "$k\signing.properties") -match '^password=') -replace '^password=' | gh secret set SIGNING_PASSWORD -R lsands65/tv-home
+(@(Get-Content "$k\signing.properties") -match '^password=') -replace '^password=' | gh secret set SIGNING_PASSWORD -R lsands65/tv-home
 ```
 
-Keep a backup of the folder too: a secret cannot be read back. Anyone who can push to this repo can release to every TV.
+A release with any other key stops before it goes out: the workflow knows the fingerprint of the right one. Keep a backup
+of the folder too: a secret cannot be read back. Anyone who can push to this repo can release to every TV.

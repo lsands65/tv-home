@@ -51,6 +51,15 @@ jobs:
           mkdir app/build/old
           cp app/build/outputs/apk/release/app-release.apk app/build/old/old.apk
           cat app/build/release/latest.properties
+      # With another key, no TV would ever take an update again.
+      - name: Signed with the key the TVs know
+        if: github.event_name == 'push'
+        env:
+          KNOWN: 92a23d7265b9e1ebd9c8f5f7e78746e53fc3acae2dc0fa029f4a24f9e0eff887
+        run: |
+          signer=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$signer" verify --print-certs home/app/build/release/*.apk | tee certs.txt
+          grep -q "SHA-256 digest: $KNOWN" certs.txt
       - uses: actions/upload-artifact@v7
         with:
           name: release
