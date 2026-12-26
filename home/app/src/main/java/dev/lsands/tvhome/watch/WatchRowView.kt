@@ -96,10 +96,18 @@ class WatchRowView(
         place()
         fetchArt(row)
         visibility = VISIBLE
-        if (!same) {
-            alpha = 0f
-            translationY = 18f * s
-        }
+        if (!same) appear() else fadeIn()
+    }
+
+    /** Comes in from just below, if there is anything to show. */
+    fun appear() {
+        if (row == null) return
+        alpha = 0f
+        translationY = 18f * s
+        fadeIn()
+    }
+
+    private fun fadeIn() {
         animate().alpha(1f).translationY(0f).setDuration(Motion.PANEL).setInterpolator { Easing.FOCUS.at(it) }.withEndAction(null)
     }
 

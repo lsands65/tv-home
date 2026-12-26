@@ -23,7 +23,6 @@ class Easing(private val x1: Float, private val y1: Float, private val x2: Float
         val FOCUS = Easing(.2f, .8f, .2f, 1f)
         val MORPH = Easing(.3f, 1.2f, .5f, 1f)
         val BAND = Easing(.3f, 1.1f, .5f, 1f)
-        val COME_BACK = Easing(.4f, .1f, .15f, 1f)
         val GLYPH = Easing(.3f, 1.35f, .5f, 1f)
     }
 }

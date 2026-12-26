@@ -44,7 +44,6 @@ in this folder, committed, pushed and then released.
 Keep it fast: nothing runs while another app is in front, the timers are the clock (once a minute) and
 the screensaver, pictures are decoded at
 the size they are shown, glass is a picture blurred ahead of time, and animations only move, scale and fade.
-Coming back from an app draws one more thing, a card that shrinks into the app's tile, for half a second.
 
 ## Install
 

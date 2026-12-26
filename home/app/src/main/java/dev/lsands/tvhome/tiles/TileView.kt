@@ -29,6 +29,15 @@ class TileView(context: Context, private val art: TileArt) : View(context) {
             invalidate()
         }
 
+    /** Makes the tile larger or smaller for a moment, whatever its pose. */
+    var pop = 1f
+        set(value) {
+            if (field == value) return
+            field = value
+            scaleX = pose.scale * value
+            scaleY = pose.scale * value
+        }
+
     private val s = Look.scaleFor(resources.displayMetrics.widthPixels)
     private val margin = Tiles.MARGIN * s
     private val face = RectF(margin, margin, margin + Tiles.SIZE * s, margin + Tiles.SIZE * s)
@@ -47,8 +56,8 @@ class TileView(context: Context, private val art: TileArt) : View(context) {
         pose = Pose(x, scale, alpha, focus)
         isSelected = focus > .5f
         translationX = x * s - margin
-        scaleX = scale
-        scaleY = scale
+        scaleX = scale * pop
+        scaleY = scale * pop
         this.alpha = alpha.coerceIn(0f, 1f)
         visibility = if (alpha <= 0f) INVISIBLE else VISIBLE
         // Draws the selected tile over its neighbours. There is no outline, so this casts no shadow.
