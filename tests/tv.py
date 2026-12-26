@@ -97,12 +97,19 @@ def shows(part):
     return next((label for label in labels() if part in label), None)
 
 
-def middle():
-    """The color in the middle of the screen, as "pink", "green" or "other"."""
+def pixels(across=1, down=1):
+    """Colors on screen as (red, green, blue), row by row, from evenly spread places. One place is the middle."""
     raw = subprocess.run([ADB, "exec-out", "screencap"], capture_output=True, timeout=60).stdout
     width, height = struct.unpack("<II", raw[:8])
-    at = len(raw) - width * height * 4 + (height // 2 * width + width // 2) * 4
-    red, green, blue = raw[at:at + 3]
+    start = len(raw) - width * height * 4
+    places = [(height * (2 * y + 1) // (2 * down) * width + width * (2 * x + 1) // (2 * across)) * 4
+              for y in range(down) for x in range(across)]
+    return [tuple(raw[start + at:start + at + 3]) for at in places]
+
+
+def middle():
+    """The color in the middle of the screen, as "pink", "green" or "other"."""
+    red, green, blue = pixels()[0]
     if red > 120 and blue > 90 and green < 90:
         return "pink"
     return "green" if green > 110 and red < 90 and blue < 100 else "other"
@@ -223,6 +230,8 @@ def keep_proof(folder, name):
     # The part that matters, where it can be read without downloading anything.
     wanted = [line for line in log.splitlines() if re.search(r" Updater |E AndroidRuntime|PackageInstaller|ANR in|lowmemorykiller", line)]
     print(f"--- {name}", *[line[:250] for line in wanted[-25:]], "---", sep="\n", flush=True)
+    found = pixels(8, 5)
+    print("Colors on screen:", *["  ".join("%02x%02x%02x" % color for color in found[i:i + 8]) for i in range(0, 40, 8)], sep="\n", flush=True)
 
 
 class Releases:
