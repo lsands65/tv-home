@@ -133,8 +133,9 @@ class Using(OnTv):
         until("the menu", lambda: tv.shows("Hide") or tv.shows("Add to dock") or tv.shows("Take off the dock"))
 
     def choose(self, line):
+        # The tile under the menu stays selected too, so look for the line itself.
         for _ in range(4):
-            if tv.selected() == line:
+            if (line, True) in tv.screen():
                 key("DPAD_CENTER")
                 time.sleep(1)
                 return
