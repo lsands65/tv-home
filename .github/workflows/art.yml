@@ -1,0 +1,22 @@
+# Checks that every painting on the list can still be had from its museum. The TVs read the list from the branch
+# itself, so a change to it needs no release.
+name: Art
+
+on:
+  pull_request:
+    paths: ["art/**", ".github/workflows/art.yml"]
+  push:
+    branches: [main, beta]
+    paths: ["art/**", ".github/workflows/art.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Paintings
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 art/check.py

@@ -5,6 +5,9 @@
 | `beta` | a new [beta](https://github.com/lsands65/tv-home/releases/tag/beta-latest), which replaces the one before | TVs set to Beta under Settings, Updates |
 | `main` | a new [stable version](https://github.com/lsands65/tv-home/releases/latest) | every TV |
 
+The list of paintings, [`art/list.txt`](../art/list.txt), is not part of the app: TVs on Beta read it from `beta` and the
+others from `main`, about once a day. So a merge that changes only the list also reaches every TV.
+
 Work goes into `beta` by pull request. Once it has proven itself on a TV, merge `beta` into `main`: that merge is the
 release, and it reaches other people's TVs by itself. A push that fails a test releases nothing.
 
@@ -25,7 +28,7 @@ Settings, Updates shows how it is going, and can check or install right away.
 
 [`.github/workflows/build.yml`](../.github/workflows/build.yml) runs the unit tests, builds the app, and uses that same
 file with the remote's buttons on emulated TVs with Android 12 and 14: [`tests/test_tv.py`](../tests/test_tv.py). They cover
-Home, the dock, settings, the screensaver, a restart, crashes, random buttons, updating by itself, refusing a broken or
+Home, the dock, settings, the screensaver, paintings from the internet, a restart, crashes, random buttons, updating by itself, refusing a broken or
 foreign file, and updating from the current stable version.
 
 An emulator has no HDMI inputs, no Steam Deck and no streaming apps, and is not anyone's real TV. Try those on a TV with

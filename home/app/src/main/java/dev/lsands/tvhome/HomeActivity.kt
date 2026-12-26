@@ -15,6 +15,7 @@ import android.view.View
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.Toast
+import dev.lsands.tvhome.art.Paintings
 import dev.lsands.tvhome.data.AppCatalog
 import dev.lsands.tvhome.data.ArtStore
 import dev.lsands.tvhome.data.TvInputs
@@ -24,6 +25,7 @@ import dev.lsands.tvhome.dock.DockView
 import dev.lsands.tvhome.looks.Cards
 import dev.lsands.tvhome.looks.Look
 import dev.lsands.tvhome.looks.Motion
+import dev.lsands.tvhome.looks.Scene
 import dev.lsands.tvhome.looks.Type
 import dev.lsands.tvhome.photos.Photos
 import dev.lsands.tvhome.saver.SaverView
@@ -68,6 +70,9 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
     private lateinit var saver: SaverView
 
     private lateinit var artWorker: ExecutorService
+    private lateinit var museumWorker: ExecutorService
+    private lateinit var paintings: Paintings
+    private var search: Paintings.Search? = null
     private lateinit var watchList: WatchList
     private var rows: Map<String, WatchRow> = emptyMap()
 
@@ -82,7 +87,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         override fun run() {
             val now = System.currentTimeMillis()
             scene.setTime(Date(now))
-            if (turnScene(now) || scene.scene == null) loadScene()
+            if (turnScene(now) || scene.scene == null || search?.isCancelled == true) loadScene()
             updater.checkIfDue()
             main.postDelayed(this, SceneSchedule.untilNextMinute(now))
         }
@@ -126,7 +131,9 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         val size = Look.scaleFor(screenWidth) * Cards.FOCUS_SCALE
         val store = ArtStore(this, artWorker, main, (Cards.ART_WIDTH * size).toInt(), (Cards.ART_HEIGHT * size).toInt())
         watchRow = WatchRowView(this, type, store)
-        saver = SaverView(this, type, SceneLoader(assets, worker, main), artWorker, photos, this)
+        museumWorker = Executors.newSingleThreadExecutor()
+        paintings = Paintings(this, museumWorker, main) { settings.channel }
+        saver = SaverView(this, type, SceneLoader(assets, worker, main), artWorker, photos, paintings, this)
 
         // One view holds the focus and Home moves its own selection, so Android never picks where it goes.
         val root = FrameLayout(this)
@@ -172,6 +179,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         dock.settle()
         watchRow.settle()
         scene.stop()
+        stopSearch()
         pages.close()
         updater.homeLeft()
     }
@@ -182,6 +190,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         loader.cancel()
         worker.shutdown()
         artWorker.shutdown()
+        museumWorker.shutdown()
     }
 
     /** Home was pressed while Home was already open. */
@@ -340,7 +349,26 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
 
     private fun loadScene() {
         val look = settings.look
-        loader.load(look.scenes[settings.sceneIndex(look)], screenWidth) { loaded ->
+        val turn = settings.sceneTurn(look)
+        search?.cancel()
+        search = null
+        if (look != Look.GALLERY) {
+            showScene(look, look.scenes[turn.mod(look.scenes.size)])
+            return
+        }
+        // The painting that is there can stay until the next one comes. Nothing, or a scene of the other look, cannot.
+        val standIn = scene.scene.let { it == null || it in Look.SCENIC.scenes }
+        search = paintings.find(turn, standIn) { showScene(look, it.scene) }
+    }
+
+    /** Stops looking for a painting. If it was not found yet, [minute] looks again when Home is back. */
+    private fun stopSearch() {
+        search?.cancel()
+        if (search?.isDone == true) search = null
+    }
+
+    private fun showScene(look: Look, wanted: Scene) {
+        loader.load(wanted, screenWidth) { loaded ->
             scene.show(look, loaded)
             dock.setGlass(loaded.glass)
             dock.setLook(look)
@@ -357,7 +385,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         val look = settings.look
         val since = settings.sceneSince
         val due = since != 0L && SceneSchedule.isDue(settings.change, since, now)
-        if (due || since == 0L) settings.setScene(look, settings.sceneIndex(look) + if (due) 1 else 0, now)
+        if (due || since == 0L) settings.setScene(look, settings.sceneTurn(look) + if (due) 1 else 0, now)
         return due
     }
 

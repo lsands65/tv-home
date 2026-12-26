@@ -9,6 +9,7 @@ A small, fast Android TV launcher, written for one TV: a Hisense 75U75N with And
 | [`docs/releases.md`](docs/releases.md) | Stable and beta versions, how TVs update themselves, and the tests |
 | `tests/` | The tests that use the app on an emulated TV |
 | `examples/hisense-u75-hengshan/` | [Notes on this TV](examples/hisense-u75-hengshan/README.md), and the list of its apps that were switched off |
+| [`art/`](art/README.md) | The list of paintings and seasons that TVs read. A change to it reaches them within a day, without a new version |
 | `tools/` | What it takes to switch those apps on again |
 
 ## Undo the TV cleanup

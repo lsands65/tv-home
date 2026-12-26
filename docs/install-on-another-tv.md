@@ -100,7 +100,7 @@ Check with the owner watching:
 - More apps opens and closes, and an app opens. The Home button still goes to the old launcher for now.
 - The Deck tile, if used, shows the right input. Screenshots of an HDMI input are often black, so ask what they see.
 - Keep watching shows cards for an app that offers them. Many apps offer none, and then there is no row.
-- More apps, Screensaver starts, and any button ends it. Aerial films need the internet.
+- More apps, Screensaver starts, and any button ends it. Aerial films need the internet, and so do all paintings but six.
 - `adb -s <tv> logcat -d -b crash` has nothing from `dev.lsands.tvhome`.
 
 ## 5. Make it Home
