@@ -35,7 +35,10 @@ class SettingsPanel(context: Context, private val type: Type, footer: String) : 
         setPadding(px(56f), px(84f), px(72f), px(60f))
     }
     private var rows: List<Row> = emptyList()
-    private var selected = 0
+
+    /** The line that is selected. */
+    var selected = 0
+        private set
 
     init {
         setBackgroundColor(Ink.PANEL_SHADE)
@@ -146,6 +149,7 @@ class SettingsPanel(context: Context, private val type: Type, footer: String) : 
             name.setTextColor(if (on) Ink.ON_WHITE else Ink.WHITE)
             value.setTextColor(if (on) Ink.ON_WHITE_SOFT else Ink.SOFT)
             (background as GradientDrawable).setColor(if (on) Ink.WHITE else Color.TRANSPARENT)
+            isSelected = on
             contentDescription = "${row.name} ${row.value}"
         }
     }

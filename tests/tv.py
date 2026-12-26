@@ -1,0 +1,248 @@
+"""One emulated TV, reached over adb: what a person with the remote could do and see, and a stand-in for GitHub."""
+
+import http.server
+import os
+import re
+import subprocess
+import threading
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+PACKAGE = "dev.lsands.tvhome"
+HOME = f"{PACKAGE}/.HomeActivity"
+ANDROID = Path(os.environ["ANDROID_HOME"])
+ADB = str(ANDROID / "platform-tools" / "adb")
+PORT = 8787
+
+
+def adb(*args, check=True, timeout=180):
+    done = subprocess.run([ADB, *args], capture_output=True, text=True, errors="replace", timeout=timeout)
+    if check and done.returncode != 0:
+        raise AssertionError(f"adb {' '.join(args)}: {done.stdout}{done.stderr}")
+    return done.stdout.strip()
+
+
+def shell(command, **options):
+    return adb("shell", command, **options)
+
+
+def until(what, look, seconds=30, pause=1.0):
+    """Waits for look() to give something, and returns that."""
+    end = time.monotonic() + seconds
+    while True:
+        found = look()
+        if found:
+            return found
+        if time.monotonic() > end:
+            raise AssertionError(f"Waited {seconds} s for {what}. On screen: {in_front()}, {labels()[:25]}")
+        time.sleep(pause)
+
+
+def key(*names, pause=0.35):
+    for name in names:
+        shell(f"input keyevent KEYCODE_{name}")
+        time.sleep(pause)
+
+
+def in_front():
+    for line in shell("dumpsys activity activities").splitlines():
+        if "ResumedActivity" in line:
+            found = re.search(r"(\S+/\S+?)[ }]", line)
+            if found:
+                return found.group(1)
+    return ""
+
+
+def screen():
+    """Everything visible, as (label, selected). The label is what a screen reader would say."""
+    for _ in range(4):
+        said = shell("rm -f /sdcard/screen.xml; uiautomator dump /sdcard/screen.xml 2>&1", check=False)
+        text = shell("cat /sdcard/screen.xml", check=False)
+        if text.startswith("<?xml"):
+            nodes = ET.fromstring(text).iter("node")
+            return [(n.get("content-desc") or n.get("text"), n.get("selected") == "true" and bool(n.get("content-desc"))) for n in nodes
+                    if n.get("content-desc") or n.get("text")]
+        print("Could not read the screen:", said[:300], flush=True)
+        time.sleep(1)
+    return []
+
+
+def labels():
+    return [label for label, _ in screen()]
+
+
+def selected():
+    """The last one, because the settings lie over the dock, which keeps its own."""
+    return next((label for label, on in reversed(screen()) if on), None)
+
+
+def shows(part):
+    return next((label for label in labels() if part in label), None)
+
+
+def prepare():
+    """The TV as it is after its first setup, with nothing on it that covers Home."""
+    shell("settings put global device_provisioned 1")
+    shell("settings put secure user_setup_complete 1")
+    shell("settings put global hide_error_dialogs 1")
+    shell("settings put global stay_on_while_plugged_in 7")
+    shell("settings put secure screensaver_enabled 0")
+
+
+def install(apk, *flags):
+    said = adb("install", *flags, str(apk), check=False)
+    if "Success" not in said:
+        raise AssertionError(f"Could not install {apk}: {said}")
+
+
+def only_home():
+    """Google's launcher keeps the Home button whatever is chosen, so it is switched off, as on the first TV."""
+    found = shell("cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME")
+    for package in sorted(set(re.findall(r"^\s*([\w.]+)/", found, re.M))):
+        # The one in Settings only fills in while the TV starts.
+        if package not in (PACKAGE, "com.android.tv.settings"):
+            print("Switched off:", package, shell(f"pm disable-user --user 0 {package}", check=False), flush=True)
+
+
+def allow_updates(allowed):
+    shell(f"appops set {PACKAGE} REQUEST_INSTALL_PACKAGES {'allow' if allowed else 'default'}")
+
+
+def fresh(apk):
+    """TV Home as on the day it was put on the TV, the way docs/install-on-another-tv.md does it."""
+    # Nobody removes the Home app from under their feet, and the emulator is left without a window by it.
+    if shell(f"pm list packages {PACKAGE}"):
+        leave()
+    adb("uninstall", PACKAGE, check=False)
+    install(apk, "-g")
+    allow_updates(True)
+    shell(f"cmd package set-home-activity {HOME}")
+    only_home()
+    adb("logcat", "-c", check=False)
+    adb("logcat", "-b", "crash", "-c", check=False)
+    go_home()
+
+
+def go_home():
+    key("HOME")
+    until("TV Home in front", lambda: in_front().startswith(PACKAGE + "/"))
+
+
+def leave():
+    """Opens an app that fills the screen. The TV's own settings do not count: they can be a panel beside Home."""
+    for package in ("com.google.android.youtube.tv", "com.android.vending"):
+        if shell(f"pm list packages -e {package}"):
+            shell(f"monkey -p {package} -c android.intent.category.LEANBACK_LAUNCHER 1", check=False)
+            break
+    until("another app in front", lambda: in_front() and not in_front().startswith(PACKAGE + "/"))
+    # Gone from the screen, or closed by an update already.
+    until("Home to be left", lambda: "mStopped=false" not in shell(f"dumpsys activity {PACKAGE}", check=False))
+
+
+def version():
+    return int(re.search(r"versionCode=(\d+)", shell(f"dumpsys package {PACKAGE}")).group(1))
+
+
+def version_of(apk):
+    tools = sorted((ANDROID / "build-tools").iterdir(), key=lambda p: [int(n) for n in re.findall(r"\d+", p.name)])[-1]
+    said = subprocess.run([str(tools / "aapt2"), "dump", "badging", str(apk)], capture_output=True, text=True, check=True).stdout
+    return int(re.search(r"versionCode='(\d+)'", said).group(1))
+
+
+def crashes():
+    return [line for line in adb("logcat", "-d", "-b", "crash", check=False).splitlines() if PACKAGE in line]
+
+
+def dock_to(name):
+    """Selects a tile of the dock with the remote."""
+    until("the dock", lambda: selected() and shows("More apps"))
+    for _ in range(12):
+        if selected() == name:
+            return
+        key("DPAD_RIGHT")
+    raise AssertionError(f"{name} is not on the dock: {labels()}")
+
+
+def open_settings():
+    go_home()
+    dock_to("Settings")
+    key("DPAD_CENTER")
+    until("the settings", lambda: shows("Dock apps"))
+
+
+def row(name):
+    """Selects a line of the open settings page and returns all of it, value included."""
+    key(*["DPAD_UP"] * 12, pause=0.05)
+    for _ in range(14):
+        now = selected()
+        if now and now.startswith(name):
+            return now
+        key("DPAD_DOWN")
+    raise AssertionError(f"There is no line {name}: {labels()}")
+
+
+def open_updates():
+    open_settings()
+    row("Updates")
+    key("DPAD_CENTER")
+    until("the updates page", lambda: shows("Versions"))
+
+
+def keep_proof(folder, name):
+    """A picture and the log, for a test that failed."""
+    folder.mkdir(parents=True, exist_ok=True)
+    with open(folder / f"{name}.png", "wb") as file:
+        subprocess.run([ADB, "exec-out", "screencap", "-p"], stdout=file, timeout=60)
+    log = adb("logcat", "-d", check=False)
+    (folder / f"{name}.log").write_text(log)
+    # The part that matters, where it can be read without downloading anything.
+    wanted = [line for line in log.splitlines() if re.search(r" Updater |E AndroidRuntime|PackageInstaller|ANR in|lowmemorykiller", line)]
+    focus = shell("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'", check=False).splitlines()
+    key("HOME")
+    time.sleep(5)
+    print(f"--- {name}", *focus, f"After pressing Home once more: {in_front()} {labels()[:4]}", *[line[:250] for line in wanted[-25:]], "---", sep="\n", flush=True)
+
+
+class Releases:
+    """Stands in for GitHub's releases. The test build of TV Home looks here for updates."""
+
+    def __init__(self):
+        self.files = {}
+        self.asked = []
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                outer.asked.append(self.path)
+                content = outer.files.get(self.path)
+                if content is None:
+                    self.send_error(404)
+                    return
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(content)))
+                self.end_headers()
+                try:
+                    self.wfile.write(content)
+                except OSError:
+                    pass  # The TV hung up.
+
+            def log_message(self, *args):
+                pass
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def clear(self):
+        self.files.clear()
+        self.asked.clear()
+
+    def put(self, channel, content, code):
+        """Publishes on "stable" or "beta"."""
+        tag = "beta-latest" if channel == "beta" else f"v{code}"
+        listed = "/download/beta-latest/latest.properties" if channel == "beta" else "/latest/download/latest.properties"
+        self.files[f"/download/{tag}/home.apk"] = content
+        self.files[listed] = f"code={code}\nname=test-{code}\ntag={tag}\nfile=home.apk\n".encode()
+
+    def fetched(self):
+        return any(path.endswith(".apk") for path in self.asked)

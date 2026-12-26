@@ -45,6 +45,7 @@ class TileView(context: Context, private val art: TileArt) : View(context) {
     fun apply(x: Float, scale: Float, alpha: Float, focus: Float) {
         if (focus != pose.focus) invalidate()
         pose = Pose(x, scale, alpha, focus)
+        isSelected = focus > .5f
         translationX = x * s - margin
         scaleX = scale
         scaleY = scale

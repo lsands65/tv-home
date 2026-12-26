@@ -1,0 +1,162 @@
+# Builds TV Home, tries it on emulated TVs, and only then releases it.
+#   pull request    build and tests, no release
+#   push to beta    a new beta, for TVs that chose Beta under Settings, Updates
+#   push to main    a new stable version, for every TV
+name: TV Home
+
+on:
+  pull_request:
+    paths: ["home/**", "tests/**", ".github/workflows/build.yml"]
+  push:
+    branches: [main, beta]
+    paths: ["home/**", "tests/**", ".github/workflows/build.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Never stop halfway through a release.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build and unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      # A pull request is signed with a key made on the spot, which no TV accepts as an update.
+      - name: Signing key
+        if: github.event_name == 'push'
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          if [ -z "$SIGNING_KEY" ] || [ -z "$SIGNING_PASSWORD" ]; then
+            echo "::error::Add the secrets SIGNING_KEY and SIGNING_PASSWORD. See docs/releases.md."
+            exit 1
+          fi
+          mkdir -p ~/.tv-home
+          printf %s "$SIGNING_KEY" | base64 -d > ~/.tv-home/signing.jks
+          printf 'password=%s\n' "$SIGNING_PASSWORD" > ~/.tv-home/signing.properties
+      - name: Build
+        working-directory: home
+        env:
+          CHANNEL: ${{ github.ref == 'refs/heads/main' && 'stable' || 'beta' }}
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          ./gradlew --no-daemon releaseFiles -Pchannel="$CHANNEL"
+          ./gradlew --no-daemon assembleRelease -PtestUpdatesFrom=http://10.0.2.2:8787
+          mkdir app/build/old
+          cp app/build/outputs/apk/release/app-release.apk app/build/old/old.apk
+          cat app/build/release/latest.properties
+      # With another key, no TV would ever take an update again.
+      - name: Signed with the key the TVs know
+        if: github.event_name == 'push'
+        env:
+          KNOWN: 92a23d7265b9e1ebd9c8f5f7e78746e53fc3acae2dc0fa029f4a24f9e0eff887
+        run: |
+          signer=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$signer" verify --print-certs home/app/build/release/*.apk | tee certs.txt
+          grep -q "SHA-256 digest: $KNOWN" certs.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: home/app/build/release
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: old
+          path: home/app/build/old
+          if-no-files-found: error
+          retention-days: 1
+
+  tv:
+    name: ${{ matrix.part.name }} on an emulated TV, Android API ${{ matrix.api }}
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # Android 12, as on the first TV, and 14, the newest on TVs.
+        api: [31, 34]
+        # Side by side, because one TV takes a quarter of an hour for all of them.
+        part:
+          - {name: Using, classes: Using}
+          - {name: Updating, classes: Updating CrashLoop FromStable}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: built
+      - name: The stable version people have now
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          found=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '[.[] | select(.prerelease or .draft | not)] | length')
+          if [ "$found" != 0 ]; then
+            gh release download --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --output stable.apk
+            echo "STABLE_APK=$PWD/stable.apk" >> "$GITHUB_ENV"
+          fi
+      - name: Start the TV
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          tests/start_tv.sh ${{ matrix.api }}
+      - name: Tests
+        run: |
+          export NEW_APK=$(ls "$PWD"/built/release/*.apk) OLD_APK="$PWD/built/old/old.apk"
+          cd tests && python3 -m unittest -v $(printf 'test_tv.%s ' ${{ matrix.part.classes }})
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: failed-${{ matrix.part.name }}-${{ matrix.api }}
+          path: |
+            tests/test-proof
+            emulator.log
+
+  release:
+    name: Release
+    if: github.event_name == 'push'
+    needs: [build, tv]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: release
+      - name: What is new
+        run: |
+          before=$(git describe --tags --abbrev=0 --match 'v2*' HEAD 2>/dev/null || true)
+          if [ -n "$before" ]; then git log --no-merges --format='- %s' "$before..HEAD" > notes.md
+          else echo "The first release." > notes.md; fi
+          echo "name=$(sed -n 's/^name=//p' release/latest.properties)" >> "$GITHUB_ENV"
+      - name: Stable
+        if: github.ref == 'refs/heads/main'
+        run: |
+          if gh release view "v$name" > /dev/null 2>&1; then echo "v$name is already out."; exit 0; fi
+          gh release create "v$name" release/* --target "$GITHUB_SHA" --title "TV Home $name" --notes-file notes.md --latest
+      - name: Beta
+        if: github.ref == 'refs/heads/beta'
+        run: |
+          gh release view beta-latest > /dev/null 2>&1 ||
+            gh release create beta-latest --prerelease --target "$GITHUB_SHA" --title "TV Home beta" --notes ""
+          # The list goes last, so a TV never reads about a file that is not there yet.
+          gh release upload beta-latest release/*.apk --clobber
+          gh release upload beta-latest release/latest.properties --clobber
+          gh release view beta-latest --json assets --jq '.assets[].name' | grep '\.apk$' | grep -vF "$name" |
+            while read -r old; do gh release delete-asset beta-latest "$old" --yes; done
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/beta-latest" -f sha="$GITHUB_SHA" -F force=true > /dev/null
+          gh release edit beta-latest --prerelease --title "TV Home beta $name" --notes-file notes.md

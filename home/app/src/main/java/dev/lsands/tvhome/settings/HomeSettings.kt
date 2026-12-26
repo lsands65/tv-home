@@ -7,6 +7,7 @@ import dev.lsands.tvhome.scene.BackgroundChange
 import dev.lsands.tvhome.saver.SaverShow
 import dev.lsands.tvhome.saver.SaverWait
 import dev.lsands.tvhome.tiles.Tile
+import dev.lsands.tvhome.update.Channel
 
 /**
  * The choices made on the TV, kept on the TV. An update of the app leaves them alone.
@@ -49,6 +50,10 @@ class HomeSettings(context: Context) {
     var saverShow: SaverShow
         get() = SaverShow.entries.firstOrNull { it.name == saved.getString("saver_show", null) } ?: SaverShow.PAINTINGS
         set(value) = saved.edit().putString("saver_show", value.name).apply()
+
+    var channel: Channel
+        get() = Channel.entries.firstOrNull { it.name == saved.getString("channel", null) } ?: Channel.STABLE
+        set(value) = saved.edit().putString("channel", value.name).apply()
 
     /** Which painting the screensaver shows next. */
     var saverIndex: Int

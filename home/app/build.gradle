@@ -13,9 +13,13 @@ android {
         applicationId 'dev.lsands.tvhome'
         minSdk 31          // The TV runs Android 12. Nothing older is supported.
         targetSdk 34
-        versionCode commitCount()
-        versionName '1.0'
+        versionCode commitMinutes()
+        versionName commitVersion()
         buildConfigField 'String', 'COMMIT', "\"${commitLabel()}\""
+        // Where updates come from. The tests on an emulated TV build an old version that looks at the test instead.
+        def testUpdates = project.findProperty('testUpdatesFrom')
+        if (testUpdates) versionCode 1
+        buildConfigField 'String', 'UPDATES', "\"${testUpdates ?: 'https://github.com/lsands65/tv-home/releases'}\""
     }
 
     buildFeatures {

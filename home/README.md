@@ -1,8 +1,8 @@
 # TV Home
 
 A small Android TV launcher, written for one TV (Hisense 75U75N, Android 12). Kotlin and Android's own views, no
-other libraries, no background service. Its two permissions are reading the TV's watch list and the internet, for the pictures on it,
-the aerial films and adding photos. It installs beside the current launcher and replaces nothing
+other libraries, no background service. Its permissions are reading the TV's watch list, the internet, for the pictures on it,
+the aerial films, adding photos and updates, and installing its own updates. It installs beside the current launcher and replaces nothing
 until it is chosen as Home.
 
 - **Two looks:** Scenic (the clock stands behind the mountains, glass dock) and Gallery (paintings).
@@ -14,11 +14,13 @@ until it is chosen as Home.
 - **Steam Deck tile** switches the TV to the Deck's HDMI input. With the Deck's network address set in Settings, it
   also sends a Wake-on-LAN signal.
 
+- **Updates** install by themselves when Home is left: [docs/releases.md](../docs/releases.md).
+
 ## Where things live
 
 **Settings live on the TV. Code and behavior live here.** Dock apps, hidden apps, the look, how often the background
 changes and the Deck's input are chosen with the remote, and an update leaves them alone. Everything else is changed
-in this folder, committed, pushed and then installed.
+in this folder, committed, pushed and then released.
 
 | In `app/src/main/java/dev/lsands/tvhome` | What it does |
 |---|---|
@@ -31,6 +33,7 @@ in this folder, committed, pushed and then installed.
 | `saver/` | The screensaver |
 | `photos/` | The page phones send photos to, its QR code, and fitting a photo to the screen |
 | `settings/` | The settings panel, and what the TV remembers |
+| `update/` | Finding, downloading and installing new versions |
 | `data/` | Installed apps, HDMI inputs, the watch list and its pictures |
 | `CrashGuard.kt`, `PlainHome.kt` | After two crashes in a minute, Home is a plain list of apps |
 
@@ -39,6 +42,9 @@ the screensaver, pictures are decoded at
 the size they are shown, glass is a picture blurred ahead of time, and animations only move, scale and fade.
 
 ## Install
+
+A TV that has TV Home updates itself. For a first install without building, see
+[the guide](../docs/install-on-another-tv.md). To put your own build on a TV:
 
 Needs JDK 17, the Android SDK (platform 34), and network debugging on in the TV's developer options.
 
