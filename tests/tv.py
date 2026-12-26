@@ -241,7 +241,7 @@ def keep_proof(folder, name):
     log = adb("logcat", "-d", check=False)
     (folder / f"{name}.log").write_text(log)
     # The part that matters, where it can be read without downloading anything.
-    wanted = [line for line in log.splitlines() if re.search(r" (Updater|Paintings|Saver|Scene) *:|E AndroidRuntime|PackageInstaller|ANR in|lowmemorykiller", line)]
+    wanted = [line for line in log.splitlines() if re.search(r" (Updater|Paintings|Saver|Scene) *:|E AndroidRuntime|PackageInstaller|ActivityTaskManager: (START|Displayed|Force finishing)|ANR in|lowmemorykiller", line)]
     found = pixels(8, 5)
     print("Colors on screen:", *["  ".join("%02x%02x%02x" % color for color in found[i:i + 8]) for i in range(0, 40, 8)], sep="\n", flush=True)
     focus = shell("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'", check=False).splitlines()
