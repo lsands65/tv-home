@@ -9,7 +9,9 @@ export ANDROID_AVD_HOME="$HOME/.android/avd"
 mkdir -p "$ANDROID_AVD_HOME"
 
 # "yes" ends with an error once nobody listens any more, which is fine.
-(yes 2>/dev/null || true) | "$bin/sdkmanager" --install "$image" emulator platform-tools > /dev/null
+get() { (yes 2>/dev/null || true) | "$bin/sdkmanager" --install "$image" emulator platform-tools > /dev/null; }
+# Google's download arrives broken now and then.
+get || { sleep 10; get; } || { sleep 30; get; }
 echo no | "$bin/avdmanager" create avd --force --name tv --package "$image" --device tv_1080p
 # The TV trusts the key that is there when it starts, so that has to be made first.
 adb="$ANDROID_HOME/platform-tools/adb"

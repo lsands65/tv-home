@@ -6,9 +6,13 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.view.View
+import android.view.animation.AccelerateDecelerateInterpolator
+import android.view.animation.Animation
+import android.view.animation.RotateAnimation
 import dev.lsands.tvhome.dock.Pose
 import dev.lsands.tvhome.looks.Ink
 import dev.lsands.tvhome.looks.Look
+import dev.lsands.tvhome.looks.Motion
 import dev.lsands.tvhome.looks.Tiles
 
 /**
@@ -29,6 +33,15 @@ class TileView(context: Context, private val art: TileArt) : View(context) {
             invalidate()
         }
 
+    /** Makes the tile larger or smaller for a moment, whatever its pose. */
+    var pop = 1f
+        set(value) {
+            if (field == value) return
+            field = value
+            scaleX = pose.scale * value
+            scaleY = pose.scale * value
+        }
+
     private val s = Look.scaleFor(resources.displayMetrics.widthPixels)
     private val margin = Tiles.MARGIN * s
     private val face = RectF(margin, margin, margin + Tiles.SIZE * s, margin + Tiles.SIZE * s)
@@ -47,12 +60,30 @@ class TileView(context: Context, private val art: TileArt) : View(context) {
         pose = Pose(x, scale, alpha, focus)
         isSelected = focus > .5f
         translationX = x * s - margin
-        scaleX = scale
-        scaleY = scale
+        scaleX = scale * pop
+        scaleY = scale * pop
         this.alpha = alpha.coerceIn(0f, 1f)
         visibility = if (alpha <= 0f) INVISIBLE else VISIBLE
         // Draws the selected tile over its neighbours. There is no outline, so this casts no shadow.
         translationZ = if (focus > 0f) 1f + focus else 0f
+    }
+
+    /** Wiggles while tiles can be moved. An animation of the drawing only: the tile stays where it is for everyone else. */
+    fun jiggle(on: Boolean, nth: Int) {
+        if (on == (animation != null)) return
+        if (!on) {
+            clearAnimation()
+            return
+        }
+        // Neighbours lean the other way, and none keeps quite the same time.
+        val lean = if (nth % 2 == 0) Tiles.JIGGLE_DEGREES else -Tiles.JIGGLE_DEGREES
+        val middle = Animation.RELATIVE_TO_SELF
+        startAnimation(RotateAnimation(-lean, lean, middle, .5f, middle, .5f).apply {
+            duration = Motion.JIGGLE + nth * 5 % 17
+            repeatMode = Animation.REVERSE
+            repeatCount = Motion.JIGGLES
+            interpolator = AccelerateDecelerateInterpolator()
+        })
     }
 
     override fun hasOverlappingRendering() = false

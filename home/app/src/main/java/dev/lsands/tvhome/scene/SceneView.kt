@@ -9,10 +9,12 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.text.format.DateFormat
 import android.view.View
+import dev.lsands.tvhome.art.Fit
 import dev.lsands.tvhome.looks.ClockStyle
 import dev.lsands.tvhome.looks.Look
 import dev.lsands.tvhome.looks.Motion
@@ -37,6 +39,7 @@ class SceneView(context: Context, private val type: Type) : View(context) {
     private val clock = Paint(Paint.ANTI_ALIAS_FLAG)
     private val day = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private val screen = RectF()
+    private val part = Rect()
     private var sheen: Shader? = null
     private val fade = ValueAnimator.ofFloat(0f, 1f).apply {
         duration = Motion.SCENE_FADE
@@ -123,7 +126,8 @@ class SceneView(context: Context, private val type: Type) : View(context) {
 
     private fun drawPicture(canvas: Canvas, bitmap: Bitmap, alpha: Float) {
         picture.alpha = (alpha * 255).toInt()
-        canvas.drawBitmap(bitmap, null, screen, picture)
+        Fit.cover(bitmap.width, bitmap.height, width, height).let { part.set(it.left, it.top, it.right, it.bottom) }
+        canvas.drawBitmap(bitmap, part, screen, picture)
     }
 
     private fun drawSky(canvas: Canvas, drawn: Drawn, alpha: Float) {

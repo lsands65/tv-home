@@ -22,6 +22,7 @@ NEW = Path(os.environ["NEW_APK"])
 OLD = Path(os.environ["OLD_APK"])
 STABLE = os.environ.get("STABLE_APK")
 PROOF = Path("test-proof")
+PICTURES = Path("test-pictures")
 
 
 def setUpModule():
@@ -60,11 +61,12 @@ class Using(OnTv):
         key("BACK")
         until("the dock", lambda: tv.shows("Steam Deck") and not tv.shows("Screensaver"))
 
-    def test_an_app_opens_from_more_apps(self):
+    def open_an_app(self):
+        """Opens one from More apps, the way a person does."""
         tv.dock_to("More apps")
         key("DPAD_CENTER")
         until("the other apps", lambda: tv.shows("Screensaver"))
-        own = ("Screensaver", "Steam Deck", "More apps", "Settings")
+        own = ("Art mode", "Screensaver", "Steam Deck", "More apps", "Settings")
         for _ in range(12):
             if tv.selected() not in own:
                 break
@@ -73,12 +75,31 @@ class Using(OnTv):
             self.skipTest("This TV has no other apps")
         key("DPAD_CENTER")
         until("the app", lambda: not tv.in_front().startswith(PACKAGE + "/"))
+
+    def test_an_app_opens_from_more_apps(self):
+        self.open_an_app()
         tv.go_home()
+
+    def test_nothing_of_the_app_stays_over_home_after_coming_back(self):
+        until("the dock", lambda: tv.shows("More apps"))
+        time.sleep(3)
+        # Places with only background, away from the clock and the dock.
+        background = lambda: [tv.pixels(8, 5)[at] for at in (0, 1, 6, 7, 8, 15)]
+        before = background()
+        self.open_an_app()
+        tv.go_home()
+        time.sleep(2)
+        for old, new in zip(before, background()):
+            self.assertLess(max(abs(a - b) for a, b in zip(old, new)), 12, f"{old} became {new}")
+        # Buttons in the middle of the animation.
+        self.open_an_app()
+        key("HOME", "DPAD_RIGHT", "DPAD_LEFT", "HOME", pause=0)
+        until("the dock", lambda: tv.shows("More apps") and not tv.shows("Screensaver"))
 
     def test_every_settings_page_opens_and_goes_back(self):
         tv.open_settings()
         for name, inside in (("Dock apps", "OK adds or removes"), ("Hidden apps", "OK hides"),
-                             ("Screensaver", "Your photos"), ("Updates", "Versions")):
+                             ("Screensaver", "Your photos"), ("Art mode", "Mat border"), ("Updates", "Versions")):
             with self.subTest(name):
                 tv.row(name)
                 key("DPAD_CENTER")
@@ -124,6 +145,88 @@ class Using(OnTv):
         time.sleep(1)
         key("BACK", "BACK")
         tv.dock_to("Screensaver")
+
+    def menu_of(self, name):
+        """Holds OK on the selected tile, which is [name], and waits for its menu."""
+        self.assertEqual(name, tv.selected())
+        tv.hold_ok()
+        until("the menu", lambda: tv.shows("Hide") or tv.shows("Add to dock") or tv.shows("Take off the dock"))
+
+    def choose(self, line):
+        for _ in range(4):
+            if (line, True) in tv.screen():
+                key("DPAD_CENTER")
+                time.sleep(1)
+                return
+            key("DPAD_DOWN")
+        self.fail(f"The menu has no {line}: {tv.labels()}")
+
+    def test_holding_ok_adds_moves_and_takes_off(self):
+        tv.dock_to("More apps")
+        key("DPAD_CENTER")
+        until("the other apps", lambda: tv.shows("Screensaver"))
+        for _ in range(12):
+            if tv.selected() == "Screensaver":
+                break
+            key("DPAD_LEFT")
+        self.menu_of("Screensaver")
+        self.choose("Add to dock")
+        until("the dock with the new tile", lambda: tv.shows("Steam Deck") and tv.selected() == "Screensaver")
+        # It is the last one, so the button is right beside it. Two places to the left, it is not.
+        self.menu_of("Screensaver")
+        tv.picture(PICTURES, "menu")
+        # Above the tile and its ring, with its middle over the tile's.
+        name, tile = sorted(tv.places("Screensaver"), key=lambda place: place[1])
+        line = tv.places("Hide")[0]
+        print("Menu:", name, line, "tile:", tile, flush=True)
+        self.assertLess(name[3], line[1])
+        self.assertLessEqual(line[3], tile[1] + 56)
+        self.assertAlmostEqual((line[0] + line[2]) / 2, (tile[0] + tile[2]) / 2, delta=8)
+        self.choose("Move")
+        until("how to move it", lambda: tv.shows("Left or Right, then OK"))
+        key("DPAD_LEFT", "DPAD_LEFT")
+        time.sleep(1)
+        tv.picture(PICTURES, "moving")
+        key("DPAD_CENTER")
+        until("the menu to close", lambda: not tv.shows("Left or Right, then OK"))
+        self.assertEqual("Screensaver", tv.selected())
+        # It stays there after a restart of the app.
+        tv.leave()
+        tv.shell(f"am force-stop {PACKAGE}")
+        tv.go_home()
+        tv.dock_to("Screensaver")
+        key("DPAD_RIGHT")
+        self.assertNotEqual("More apps", tv.selected())
+        key("DPAD_LEFT")
+        self.menu_of("Screensaver")
+        self.choose("Take off the dock")
+        until("the tile to go", lambda: not tv.shows("Screensaver"))
+
+    def test_holding_ok_hides_and_settings_bring_it_back(self):
+        tv.dock_to("Steam Deck")
+        self.menu_of("Steam Deck")
+        self.choose("Hide")
+        until("the tile to go", lambda: not tv.shows("Steam Deck"))
+        tv.open_settings()
+        tv.row("Hidden apps")
+        key("DPAD_CENTER")
+        until("the page", lambda: tv.shows("OK hides"))
+        self.assertIn("Hidden", tv.row("Steam Deck"))
+        key("DPAD_CENTER", "BACK", "BACK")
+        # Back on the first tile, because it returns to its old place, left of Settings.
+        tv.go_home()
+        tv.dock_to("Steam Deck")
+
+    def test_back_and_home_close_the_menu_and_change_nothing(self):
+        tv.dock_to("Settings")
+        for button in ("BACK", "HOME"):
+            with self.subTest(button):
+                tv.dock_to("Settings")
+                self.menu_of("Settings")
+                self.assertFalse(tv.shows("Hide"), "Settings must stay reachable")
+                key(button)
+                until("the menu to close", lambda: not tv.shows("Take off the dock"))
+                self.assertTrue(tv.shows("Settings"))
 
     def test_the_screensaver_starts_by_itself_and_ends(self):
         until("the dock", lambda: tv.shows("More apps"))
@@ -395,6 +498,140 @@ class Art(OnTv):
         time.sleep(3)
         self.assertEqual("other", tv.middle())
         self.assertTrue(tv.shows("More apps"))
+
+
+class ArtMode(OnTv):
+    """The TV as a painting on the wall, with the same stand-in for the museum."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.server = tv.Releases()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.server.shutdown()
+        cls.server.server.server_close()
+
+    def setUp(self):
+        self.server.clear()
+        self.server.files["/pink.jpg"] = tv.PINK
+        self.server.files["/green.jpg"] = tv.GREEN
+        lines = (f"http://10.0.2.2:{tv.PORT}/{name}.jpg | {name.capitalize()} | Nobody, 2026\n" for name in ("pink", "green"))
+        self.server.files["/main/art/list.txt"] = "".join(lines).encode()
+
+    def tearDown(self):
+        self.assertNoCrash()
+
+    def choose(self, *choices):
+        """Presses OK on lines of the Art mode page until they say what they should. Always without dimming, whatever the time."""
+        tv.open_settings()
+        tv.row("Art mode")
+        key("DPAD_CENTER")
+        until("the Art mode page", lambda: tv.shows("Mat border"))
+        for name, value in (("Dim in the evening", "Never"), *choices):
+            for _ in range(6):
+                if value in tv.row(name):
+                    break
+                key("DPAD_CENTER")
+            self.assertIn(value, tv.row(name))
+        key("BACK", "BACK")
+        until("the panel to close", lambda: not tv.shows("Change background"))
+
+    def open(self):
+        tv.go_home()
+        tv.dock_to("More apps")
+        key("DPAD_CENTER")
+        until("the other apps", lambda: tv.shows("Art mode"))
+        for _ in range(12):
+            if tv.selected() == "Art mode":
+                break
+            key("DPAD_LEFT")
+        self.assertEqual("Art mode", tv.selected())
+        key("DPAD_CENTER")
+
+    def start(self):
+        self.open()
+        until("a painting", lambda: tv.middle() != "other", 60)
+
+    def test_left_and_right_browse_and_back_leaves(self):
+        tv.fresh(OLD)
+        self.choose()
+        self.assertFalse(tv.kept_on())
+        self.start()
+        self.assertTrue(tv.kept_on(), "The TV may go to sleep")
+        first = tv.middle()
+        key("DPAD_RIGHT")
+        until("the other painting", lambda: tv.middle() not in (first, "other"), 60)
+        until("its name", lambda: tv.shows("Nobody, 2026"))
+        key("DPAD_LEFT")
+        until("the first painting", lambda: tv.middle() == first, 60)
+        self.assertFalse(tv.shows("More apps"), "Home shows through")
+        key("BACK")
+        until("Home", lambda: tv.shows("Art mode"))
+        until("the TV to be free to sleep", lambda: not tv.kept_on())
+
+    def test_it_stays_when_the_screensaver_would_start_and_home_leaves(self):
+        tv.fresh(OLD)
+        self.choose()
+        self.start()
+        first = tv.middle()
+        time.sleep(75)
+        self.assertEqual(first, tv.middle())
+        self.assertTrue(tv.kept_on())
+        tv.go_home()
+        until("the dock", lambda: tv.shows("More apps"))
+        until("the TV to be free to sleep", lambda: not tv.kept_on())
+
+    def test_favorites_stay_and_show_alone(self):
+        tv.fresh(OLD)
+        self.choose()
+        self.start()
+        saved = tv.middle()
+        key("DPAD_CENTER")
+        until("it to be saved", lambda: tv.shows("Saved in favorites"))
+        tv.leave()
+        tv.shell(f"am force-stop {PACKAGE}")
+        self.choose(("Paintings", "Favorites"))
+        self.start()
+        for _ in range(2):
+            self.assertEqual(saved, tv.middle())
+            key("DPAD_RIGHT")
+            time.sleep(4)
+        key("DPAD_CENTER")
+        until("it to be removed", lambda: tv.shows("Removed from favorites"))
+
+    def test_a_mat_goes_around_the_whole_painting(self):
+        tv.fresh(OLD)
+        self.choose(("Mat border", "White"))
+        self.start()
+        time.sleep(3)
+        # Of 24 by 14 places: the middle of the top, the left and the right.
+        colors = tv.pixels(24, 14)
+        for place in (12, 7 * 24, 7 * 24 + 23):
+            self.assertGreater(min(colors[place]), 200, f"There is no mat at {place}")
+
+    def test_pictures_for_people_to_look_at(self):
+        # The paintings of the app itself, because the museum's are not to be relied on.
+        self.server.clear()
+        tv.fresh(OLD)
+        for mat in ("None", "White", "Cream", "Dark"):
+            self.choose(("Mat border", mat))
+            self.open()
+            until("a painting", lambda: tv.shows("OK saves a favorite"))
+            time.sleep(2)
+            tv.picture(PROOF, f"art-{mat.lower()}")
+            key("BACK")
+        tv.open_settings()
+        tv.row("Art mode")
+        key("DPAD_CENTER")
+        until("the Art mode page", lambda: tv.shows("Mat border"))
+        tv.picture(PROOF, "art-settings")
+        key("BACK", "BACK")
+        tv.dock_to("More apps")
+        key("DPAD_CENTER")
+        until("the other apps", lambda: tv.shows("Art mode"))
+        time.sleep(1)
+        tv.picture(PROOF, "art-tile")
 
 
 class FromStable(OnTv):

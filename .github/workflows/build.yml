@@ -87,6 +87,7 @@ jobs:
           - {name: Using, classes: Using}
           - {name: Updating, classes: Updating CrashLoop FromStable}
           - {name: Art, classes: Art}
+          - {name: Art mode, classes: ArtMode}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -112,11 +113,13 @@ jobs:
         run: |
           export NEW_APK=$(ls "$PWD"/built/release/*.apk) OLD_APK="$PWD/built/old/old.apk"
           cd tests && python3 -m unittest -v $(printf 'test_tv.%s ' ${{ matrix.part.classes }})
+      # How parts of Home look, for whoever reviews them, and a picture of whatever failed.
       - uses: actions/upload-artifact@v7
-        if: failure()
+        if: always()
         with:
-          name: failed-${{ matrix.part.name }}-${{ matrix.api }}
+          name: pictures-${{ matrix.part.name }}-${{ matrix.api }}
           path: |
+            tests/test-pictures
             tests/test-proof
             emulator.log
 

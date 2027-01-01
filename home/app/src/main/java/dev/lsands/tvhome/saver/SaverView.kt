@@ -129,7 +129,7 @@ class SaverView(
             loader.load(painting.scene, resources.displayMetrics.widthPixels) { loaded ->
                 if (isOn) pictures.showPicture(loaded.backdrop) {
                     covered()
-                    painting.caption?.let(::showCaption)
+                    showCaption(painting.piece.caption)
                 }
             }
             removeCallbacks(next)

@@ -61,6 +61,11 @@ def key(*names, pause=0.35):
         time.sleep(pause)
 
 
+def hold_ok():
+    shell("input keyevent --longpress KEYCODE_DPAD_CENTER")
+    time.sleep(0.5)
+
+
 def in_front():
     for line in shell("dumpsys activity activities").splitlines():
         if "ResumedActivity" in line:
@@ -70,18 +75,26 @@ def in_front():
     return ""
 
 
-def screen():
-    """Everything visible, as (label, selected). The label is what a screen reader would say."""
+def nodes():
+    """Everything visible, as Android describes it to a screen reader."""
     for _ in range(4):
         said = shell("rm -f /sdcard/screen.xml; uiautomator dump /sdcard/screen.xml 2>&1", check=False)
         text = shell("cat /sdcard/screen.xml", check=False)
         if text.startswith("<?xml"):
-            nodes = ET.fromstring(text).iter("node")
-            return [(n.get("content-desc") or n.get("text"), n.get("selected") == "true" and bool(n.get("content-desc"))) for n in nodes
-                    if n.get("content-desc") or n.get("text")]
+            return [n for n in ET.fromstring(text).iter("node") if n.get("content-desc") or n.get("text")]
         print("Could not read the screen:", said[:300], flush=True)
         time.sleep(1)
     return []
+
+
+def screen():
+    """The same, as (label, selected)."""
+    return [(n.get("content-desc") or n.get("text"), n.get("selected") == "true" and bool(n.get("content-desc"))) for n in nodes()]
+
+
+def places(label):
+    """Where everything with this label is: left, top, right, bottom."""
+    return [tuple(map(int, re.findall(r"\d+", n.get("bounds")))) for n in nodes() if label in (n.get("content-desc"), n.get("text"))]
 
 
 def labels():
@@ -223,15 +236,25 @@ def open_updates():
     until("the updates page", lambda: shows("Versions"))
 
 
-def keep_proof(folder, name):
-    """A picture and the log, for a test that failed."""
+def kept_on():
+    """Whether an app on screen keeps the TV from going to sleep."""
+    return "SCREEN_BRIGHT_WAKE_LOCK" in shell("dumpsys power")
+
+
+def picture(folder, name):
+    """What the TV shows, for people to look at."""
     folder.mkdir(parents=True, exist_ok=True)
     with open(folder / f"{name}.png", "wb") as file:
         subprocess.run([ADB, "exec-out", "screencap", "-p"], stdout=file, timeout=60)
+
+
+def keep_proof(folder, name):
+    """A picture and the log, for a test that failed."""
+    picture(folder, name)
     log = adb("logcat", "-d", check=False)
     (folder / f"{name}.log").write_text(log)
     # The part that matters, where it can be read without downloading anything.
-    wanted = [line for line in log.splitlines() if re.search(r" (Updater|Paintings|Saver|Scene) *:|E AndroidRuntime|PackageInstaller|ANR in|lowmemorykiller", line)]
+    wanted = [line for line in log.splitlines() if re.search(r" (Updater|Paintings|Saver|Scene) *:|E AndroidRuntime|PackageInstaller|ActivityTaskManager: (START|Displayed|Force finishing)|ANR in|lowmemorykiller", line)]
     found = pixels(8, 5)
     print("Colors on screen:", *["  ".join("%02x%02x%02x" % color for color in found[i:i + 8]) for i in range(0, 40, 8)], sep="\n", flush=True)
     focus = shell("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'", check=False).splitlines()

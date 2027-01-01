@@ -4,6 +4,10 @@
     <color name="night">#0B0F18</color>
     <style name="Home" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
         <item name="android:windowBackground">@color/night</item>
-        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowAnimationStyle">@style/Windows</item>
+    </style>
+    <!-- Home fades in over the app that was open. Nothing else about Home's window moves. -->
+    <style name="Windows">
+        <item name="android:taskToFrontEnterAnimation">@anim/home_enter</item>
     </style>
 </resources>

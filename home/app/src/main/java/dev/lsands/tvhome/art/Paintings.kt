@@ -8,7 +8,6 @@ import android.os.Handler
 import android.os.SystemClock
 import android.util.Log
 import dev.lsands.tvhome.BuildConfig
-import dev.lsands.tvhome.looks.Look
 import dev.lsands.tvhome.looks.Scene
 import dev.lsands.tvhome.update.Channel
 import java.io.ByteArrayOutputStream
@@ -20,12 +19,12 @@ import java.net.URL
 import java.time.LocalDate
 import java.util.concurrent.Executor
 
-/** A painting that is on this TV. The ones that came with the app have no [caption]. */
-class Painting(val scene: Scene, val caption: String?)
+/** A painting that is on this TV. */
+class Painting(val scene: Scene, val piece: Piece)
 
 /**
  * This week's paintings. Each is fetched from the museum when its turn comes, or one turn ahead, kept at the size of the
- * screen, and removed when its week is over. Without internet the paintings that came with the app take turns
+ * screen, and removed when its week is over, unless it is a favorite. Without internet the paintings that came with the app take turns
  * with those already here. Works only while someone waits for a painting, so never behind another app.
  */
 class Paintings(
@@ -34,6 +33,8 @@ class Paintings(
     private val worker: Executor,
     private val main: Handler,
     private val channel: () -> Channel,
+    /** Kept when their week is over. Asked on the worker. */
+    private val favorites: () -> List<Piece>,
 ) {
     /** One request for a painting. */
     class Search {
@@ -66,15 +67,16 @@ class Paintings(
     /**
      * Calls [onFound] on the main thread with painting number [turn], or another one if it cannot be had.
      * With [standIn] and a painting that has yet to be fetched, it is called twice, at once with one that is here.
+     * They are this week's, unless [wall] names others.
      */
-    fun find(turn: Int, standIn: Boolean, onFound: (Painting) -> Unit): Search {
+    fun find(turn: Int, standIn: Boolean, wall: List<Piece> = emptyList(), onFound: (Painting) -> Unit): Search {
         val search = Search()
         val list = File(folder, "${channel().branch}.txt")
-        worker.execute { if (!search.isCancelled) work(search, list, turn, standIn, onFound) }
+        worker.execute { if (!search.isCancelled) work(search, list, turn, standIn, wall, onFound) }
         return search
     }
 
-    private fun work(search: Search, file: File, turn: Int, standIn: Boolean, onFound: (Painting) -> Unit) {
+    private fun work(search: Search, file: File, turn: Int, standIn: Boolean, wall: List<Piece>, onFound: (Painting) -> Unit) {
         fun hand(painting: Painting, last: Boolean) = main.post {
             if (last) search.isDone = true
             if (!search.isCancelled) onFound(painting)
@@ -82,41 +84,42 @@ class Paintings(
 
         folder.mkdirs()
         readList(file)
-        val here = week().at(turn)?.takeIf(::isHere)
-        if (here != null) hand(painting(here), true) else if (standIn) hand(other(turn), false)
+        val here = wall.ifEmpty(::week).at(turn)?.takeIf(::isHere)
+        if (here != null) hand(painting(here), true) else if (standIn) hand(other(turn, wall), false)
 
         refreshList(file, search)
-        val week = week()
-        tidy(week)
+        tidy(week())
+        val pieces = wall.ifEmpty(::week)
         if (here == null) {
-            val piece = week.at(turn)
+            val piece = pieces.at(turn)
             when {
                 piece != null && (isHere(piece) || fetch(piece, search)) -> hand(painting(piece), true)
                 standIn -> main.post { search.isDone = true }
-                else -> hand(other(turn), true)
+                else -> hand(other(turn, wall), true)
             }
         }
-        week.at(turn + 1)?.let { if (!isHere(it)) fetch(it, search) }
+        pieces.at(turn + 1)?.let { if (!isHere(it)) fetch(it, search) }
     }
 
     private fun week() = list?.week(LocalDate.now()).orEmpty()
 
     private fun List<Piece>.at(turn: Int) = if (isEmpty()) null else this[turn.mod(size)]
 
-    private fun isHere(piece: Piece) = File(folder, piece.file).isFile
+    private fun isHere(piece: Piece) = piece.isBuiltIn || File(folder, piece.file).isFile
 
-    private fun painting(piece: Piece) = Painting(Scene(backdrop = File(folder, piece.file).path), piece.caption)
+    private fun painting(piece: Piece) =
+        Painting(Scene(backdrop = if (piece.isBuiltIn) piece.address else File(folder, piece.file).path), piece)
 
     /** One that needs no internet. */
-    private fun other(turn: Int): Painting {
-        val all = week().filter(::isHere).map(::painting) + Look.GALLERY.scenes.map { Painting(it, null) }
-        return all[turn.mod(all.size)]
+    private fun other(turn: Int, wall: List<Piece>): Painting {
+        val all = wall.filter(::isHere).ifEmpty { week().filter(::isHere) + Piece.BUILT_IN }
+        return painting(all[turn.mod(all.size)])
     }
 
     /** Removes the paintings of earlier weeks, and what a download that was cut off left behind. */
     private fun tidy(week: List<Piece>) {
         if (week.isEmpty()) return
-        val keep = week.mapTo(HashSet()) { it.file }
+        val keep = (week + favorites()).mapTo(HashSet()) { it.file }
         folder.listFiles()?.forEach { if (it.name !in keep && it.extension != "txt") it.delete() }
     }
 
@@ -181,15 +184,20 @@ class Paintings(
         return false
     }
 
-    /** Fills the screen, and loses what sticks out. */
+    /**
+     * Fills the screen, and keeps what sticks out for a frame that shows all of the painting. The screen has to cut that
+     * off. A very long or tall one is cut here, at twice the screen.
+     */
     private fun fit(file: File): Bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
         val scale = maxOf(width.toFloat() / info.size.width, height.toFloat() / info.size.height)
         val w = maxOf(width, Math.round(info.size.width * scale))
         val h = maxOf(height, Math.round(info.size.height * scale))
         decoder.setTargetSize(w, h)
-        val left = (w - width) / 2
-        val top = (h - height) / 2
-        decoder.crop = Rect(left, top, left + width, top + height)
+        val keptW = minOf(w, 2 * width)
+        val keptH = minOf(h, 2 * height)
+        val left = (w - keptW) / 2
+        val top = (h - keptH) / 2
+        decoder.crop = Rect(left, top, left + keptW, top + keptH)
         decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
     }
 

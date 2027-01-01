@@ -84,9 +84,13 @@ adb -s <tv> shell am start -n dev.lsands.tvhome/.HomeActivity
 Set it up with the remote, under the Settings tile. These choices stay on the TV, so there is no file to edit:
 
 - **Dock apps:** OK adds or removes, Left and Right move. The dock starts with one household's apps, and leaves out those
-  that are not installed.
-- **Hidden apps:** starts with a few system apps of the Hisense TV, which does nothing elsewhere.
+  that are not installed. Holding OK on a tile, in the dock or behind More apps, opens a menu that does the same, and hides it.
+- **Hidden apps:** starts with a few system apps of the Hisense TV, which does nothing elsewhere. An app hidden from its menu
+  comes back here.
 - **Look**, **Change background** and **Screensaver**.
+- **Art mode:** which paintings, how long each stays, a mat border, dimming in the evening, and how long it keeps the TV on.
+  Start it from its tile in More apps, or put the tile on the dock. It uses as much power as watching TV. On an OLED TV,
+  keep the painting to an hour and leave the mat off, because a still picture can burn in.
 - **Steam Deck input:** the HDMI input that the Steam Deck tile opens. Any HDMI device works, but the tile keeps its
   name. Without one, leave the tile off the dock and hide it.
 - **Deck wake address:** optional. The MAC address of the computer's wired network port. The tile then sends a
@@ -101,6 +105,8 @@ Check with the owner watching:
 - The Deck tile, if used, shows the right input. Screenshots of an HDMI input are often black, so ask what they see.
 - Keep watching shows cards for an app that offers them. Many apps offer none, and then there is no row.
 - More apps, Screensaver starts, and any button ends it. Aerial films need the internet, and so do all paintings but six.
+- Art mode starts from its tile, Left and Right change the painting, and Back ends it. Some TVs turn themselves off after a few
+  hours without a button whatever an app asks. That is in the TV's own power or energy settings.
 - `adb -s <tv> logcat -d -b crash` has nothing from `dev.lsands.tvhome`.
 
 ## 5. Make it Home

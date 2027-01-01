@@ -1,5 +1,7 @@
 package dev.lsands.tvhome.looks
 
+import dev.lsands.tvhome.art.Piece
+
 /**
  * Everything that decides how Home looks. Sizes are pixels on a 1920x1080 screen; views multiply them by
  * [Look.scaleFor] so a different resolution keeps the same proportions.
@@ -32,9 +34,7 @@ enum class Look(
     GALLERY(
         label = "Gallery",
         // Only for a TV without internet. The others come from art/Paintings.kt.
-        scenes = listOf(
-            "hudson-river", "lake-george", "sunset-on-the-river", "light-on-the-sea", "wooded-landscape", "herdsmen",
-        ).map { Scene(backdrop = "gallery/$it.jpg") },
+        scenes = Piece.BUILT_IN.map { Scene(backdrop = it.address) },
         clock = ClockStyle.BottomRight,
         dock = DockStyle(top = 908f, left = 96f, glass = false, labelAbove = 62f),
         scrim = Scrim(
@@ -77,6 +77,11 @@ object Tiles {
     const val GAP = 26f
     const val STEP = SIZE + GAP
     const val FOCUS_SCALE = 1.14f
+
+    /** While OK is down, and the other tiles while one has its menu open. */
+    const val HELD_SCALE = .9f
+    const val DIMMED = .22f
+    const val JIGGLE_DEGREES = 1.7f
     const val RING = 5f
 
     /** Dark space between a tile and its ring, so the ring shows around white tiles too. */
@@ -118,6 +123,37 @@ object Cards {
     const val IN_VIEW = 3
 }
 
+/** The border around a painting in Art mode, as of card in a frame. [bevel] is its cut edge. */
+enum class Mat(val label: String, val paper: Int, val bevel: Int) {
+    NONE("None", 0, 0),
+    WHITE("White", 0xFFF1EFEA.toInt(), 0xFFCFCBC2.toInt()),
+    CREAM("Cream", 0xFFE4D9C3.toInt(), 0xFFF6F0E2.toInt()),
+    DARK("Dark", 0xFF26272B.toInt(), 0xFF4A4B50.toInt()),
+    ;
+
+    companion object {
+        /** The least there is on any side. */
+        const val EDGE = 104f
+        const val BEVEL = 4f
+    }
+}
+
+/** The menu that holding OK on a tile opens. */
+object Menu {
+    const val WIDTH = 420f
+    const val LINE = 76f
+    const val PADDING = 12f
+    const val TEXT_INSET = 22f
+    const val RADIUS = 38f
+
+    /** How small it is when it comes out of its tile. */
+    const val SCALE_FROM = .25f
+
+    /** From its bottom to the top of the dock, and the least room beside it. */
+    const val ABOVE_DOCK = 40f
+    const val EDGE = 48f
+}
+
 /** Durations in milliseconds. */
 object Motion {
     const val FOCUS = 200f
@@ -140,14 +176,29 @@ object Motion {
     const val LEAVE_SCALE = .55f
     const val ENTER_SCALE = .35f
 
+    /** Coming back from an app. The delay lets Home's first picture reach the screen, so the start is seen. */
+    const val COME_BACK = 1000f
+    const val COME_BACK_DELAY = 50L
+
     const val SCENE_FADE = 1200L
     const val PANEL = 260L
+
+    const val SPRING = 480f
+    const val VANISH = 200f
+    const val SOFT = 260L
+
+    /** Half a swing of a tile that can be moved, and how many before it rests if nobody does. */
+    const val JIGGLE = 125L
+    const val JIGGLES = 480
 
     const val SAVER_FADE = 1800L
     const val SAVER_PICTURE = 45_000L
 
     /** How long the name of a painting stays. */
     const val SAVER_CAPTION = 8_000L
+
+    /** From one painting to the next with the remote. */
+    const val ART_BROWSE = 600L
 }
 
 object Ink {
@@ -163,5 +214,13 @@ object Ink {
     const val CARD_DETAIL = 0xDBFFFFFF.toInt()
     const val BAR = 0x47FFFFFF
     const val GLASS_TINT = 0x570A0E1A
+    const val PLAQUE = 0xE0131722.toInt()
+    const val MENU = 0xC72A2E3A.toInt()
+    const val MENU_ALONE = 0xF0262A35.toInt()
+    const val MENU_EDGE = 0x26FFFFFF
+    const val RED = 0xFFFF7A70.toInt()
+    const val RED_ON_WHITE = 0xFFD70015.toInt()
+    const val SOFT_SHADE = 0x59060912
+    const val SOFT_SHADE_ALONE = 0xB3060912.toInt()
     const val SPLASH = 0xFF06080E.toInt()
 }
