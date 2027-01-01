@@ -85,6 +85,27 @@ class DockStateTest {
     }
 
     @Test
+    fun `an app added from the other apps is selected in the dock`() {
+        val state = state(2, 3)
+        state.open()
+        state.set(Arrangement(tiles("d", 2) + tiles("m", 3)[2], tiles("m", 2)))
+        state.closeOn("m2")
+        assertFalse(state.isOpen)
+        assertEquals("m2", state.selected.key)
+        assertEquals(2, state.slot)
+    }
+
+    @Test
+    fun `taking a tile away selects the one that takes its place`() {
+        val state = state(3, 1)
+        state.move(1)
+        state.set(Arrangement(tiles("d", 3) - tiles("d", 3)[1], tiles("m", 1) + tiles("d", 3)[1]))
+        assertEquals("d2", state.selected.key)
+        state.set(Arrangement(tiles("d", 1), tiles("m", 1)))
+        assertEquals("d0", state.selected.key)
+    }
+
+    @Test
     fun `an empty dock still has the button`() {
         val state = state(0, 2)
         assertEquals(Tile.Kind.MORE, state.selected.kind)

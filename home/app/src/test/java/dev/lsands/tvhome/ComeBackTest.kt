@@ -1,7 +1,7 @@
 package dev.lsands.tvhome
 
 import dev.lsands.tvhome.dock.ComeBackPlan
-import dev.lsands.tvhome.dock.Spring
+import dev.lsands.tvhome.dock.SpringTo
 import dev.lsands.tvhome.looks.Look
 import dev.lsands.tvhome.looks.Motion
 import org.junit.Assert.assertEquals
@@ -11,8 +11,8 @@ import org.junit.Test
 class ComeBackTest {
     @Test
     fun `a spring starts at rest, and only a loose one passes its end`() {
-        val firm = Spring(500f, 1f)
-        val loose = Spring(500f, .6f)
+        val firm = SpringTo(500f, 1f)
+        val loose = SpringTo(500f, .6f)
         assertEquals(0f, firm.at(-10f), 0f)
         assertEquals(0f, loose.at(0f), 0f)
         assertTrue((0..2000).all { firm.at(it.toFloat()) <= 1f })

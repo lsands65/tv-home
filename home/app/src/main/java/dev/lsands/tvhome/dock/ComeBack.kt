@@ -10,9 +10,9 @@ import dev.lsands.tvhome.looks.Motion
 
 /** Where everything is, some milliseconds after an app was left. No Android in here, so it is unit tested. */
 object ComeBackPlan {
-    private val SCENERY = Spring(750f, 1f)
-    private val DOCK = Spring(500f, .8f)
-    private val TILE = Spring(380f, .55f)
+    private val SCENERY = SpringTo(750f, 1f)
+    private val DOCK = SpringTo(500f, .8f)
+    private val TILE = SpringTo(380f, .55f)
 
     /** How large the background is. It starts closer by. */
     fun scenery(time: Float) = mix(1.14f, 1f, SCENERY.at(time))

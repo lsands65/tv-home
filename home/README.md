@@ -10,6 +10,7 @@ until it is chosen as Home.
   each from the museum when its turn is near, keeps it at screen size (about 25 MB for all of them) and
   removes it when the week is over. Six are in the app, for a TV without internet.
 - **More apps** takes the dock's place and gives it back.
+- **Hold OK on a tile** for a small menu: move it, add it to the dock, take it off, or hide it.
 - **Keep watching** shows the selected app's cards above the dock, from the TV's own watch list.
 - **Screensaver** shows paintings, Apple's aerial films, your own photos or all of them, after a wait or from its tile in More apps.
 - **Art mode**, a tile in More apps, makes the TV a painting on the wall. One stays for an hour or a day, Left and Right
@@ -35,7 +36,7 @@ in this folder, committed, pushed and then released.
 | `art/` | Which paintings this week has, fetching, keeping and removing them, and Art mode |
 | `scene/` | Background, clock, and when the background changes |
 | `dock/` | The row of tiles, the More apps animation, and coming back from an app |
-| `tiles/` | One tile, and which tiles go where |
+| `tiles/` | One tile, which tiles go where, and the menu that holding OK opens |
 | `watch/` | The Keep watching cards |
 | `saver/` | The screensaver |
 | `photos/` | The page phones send photos to, its QR code, and fitting a photo to the screen |

@@ -36,12 +36,15 @@ import dev.lsands.tvhome.saver.SaverWait
 import dev.lsands.tvhome.scene.SceneLoader
 import dev.lsands.tvhome.scene.SceneSchedule
 import dev.lsands.tvhome.scene.SceneView
+import dev.lsands.tvhome.settings.DockEdits
 import dev.lsands.tvhome.settings.HomeSettings
 import dev.lsands.tvhome.settings.SettingsPages
 import dev.lsands.tvhome.settings.SettingsPanel
 import dev.lsands.tvhome.tiles.Arrangement
 import dev.lsands.tvhome.tiles.Tile
 import dev.lsands.tvhome.tiles.TileArt
+import dev.lsands.tvhome.tiles.TileChoice
+import dev.lsands.tvhome.tiles.TileMenuView
 import dev.lsands.tvhome.update.Updater
 import dev.lsands.tvhome.watch.WatchCard
 import dev.lsands.tvhome.watch.WatchRow
@@ -66,6 +69,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
 
     private lateinit var scene: SceneView
     private lateinit var dock: DockView
+    private lateinit var menu: TileMenuView
     private lateinit var panel: SettingsPanel
     private lateinit var pages: SettingsPages
     private lateinit var splash: SteamSplash
@@ -120,7 +124,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         screenWidth = resources.displayMetrics.widthPixels
         worker = Executors.newSingleThreadExecutor()
         inputs = TvInputs(this)
-        loader = SceneLoader(assets, worker, main)
+        loader = SceneLoader(assets, worker, main, soften = true)
         catalog = AppCatalog(this, worker, main, TileArt.iconPixels(Look.scaleFor(screenWidth)))
 
         // Left out of the TV's backup: they stay on this TV, and would not fit in it.
@@ -128,6 +132,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         val type = Type(assets)
         scene = SceneView(this, type)
         dock = DockView(this, type)
+        menu = TileMenuView(this, type)
         panel = SettingsPanel(this, type, "These choices stay on this TV.\nVersion ${BuildConfig.VERSION_NAME}, commit ${BuildConfig.COMMIT}")
         pages = SettingsPages(settings, panel, photos, updater, this)
         splash = SteamSplash(this, type)
@@ -149,7 +154,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         root.isFocusableInTouchMode = true
         root.defaultFocusHighlightEnabled = false
         root.descendantFocusability = FrameLayout.FOCUS_BLOCK_DESCENDANTS
-        for (part in arrayOf<View>(scene, watchRow, dock, panel, splash, saver, art)) root.addView(part)
+        for (part in arrayOf<View>(scene, watchRow, menu.backdrop, dock, menu, panel, splash, saver, art)) root.addView(part)
         val shade = View(this).apply { setBackgroundColor(Ink.SPLASH) }
         root.addView(shade)
         comeBack = ComeBack(scene, dock, shade)
@@ -203,6 +208,8 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         stopArt()
         main.removeCallbacks(startSaver)
         comeBack.stop()
+        closeMenu()
+        menu.settle()
         dock.settle()
         watchRow.settle()
         scene.stop()
@@ -230,6 +237,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         stopSaver()
         stopArt()
         waitForSaver()
+        closeMenu()
         leaveRow()
         dock.reset()
         syncRow()
@@ -242,6 +250,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
             loader.cancel()
             scene.clear()
             dock.setGlass(null)
+            menu.backdrop.picture = null
             watchRow.setLook(settings.look, null)
         }
     }
@@ -264,13 +273,29 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
             // These act when the button is let go, so the app that opens never sees half a press.
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_BUTTON_B,
-            -> event.startTracking()
+            -> {
+                event.startTracking()
+                if (event.repeatCount == 0 && isOk(keyCode)) dock.isHeld = dockIsInCharge
+            }
             else -> return super.onKeyDown(keyCode, event)
         }
         return true
     }
 
+    /** Held long enough for the menu. Letting go then does nothing. Anywhere else, holding OK is the same as pressing it. */
+    override fun onKeyLongPress(keyCode: Int, event: KeyEvent): Boolean {
+        if (plain || !isOk(keyCode) || !dockIsInCharge) return false
+        return openMenu(dock.selected)
+    }
+
+    private fun isOk(keyCode: Int) = keyCode != KeyEvent.KEYCODE_BACK && keyCode != KeyEvent.KEYCODE_BUTTON_B
+
+    /** Whether OK is for the selected tile. */
+    private val dockIsInCharge
+        get() = !saver.isOn && !art.isOn && !splash.isShowing && !panel.isShowing && !menu.isShowing && !watchRow.isActive
+
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (!plain && isOk(keyCode)) dock.isHeld = false
         if (plain || !event.isTracking || event.isCanceled) return super.onKeyUp(keyCode, event)
         when (keyCode) {
             KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_BUTTON_B -> back()
@@ -298,6 +323,14 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         when {
             splash.isShowing -> Unit
             panel.isShowing -> panel.key(code)
+            menu.isMoving -> when (code) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> moveTile(-1)
+                KeyEvent.KEYCODE_DPAD_RIGHT -> moveTile(1)
+            }
+            menu.isShowing -> when (code) {
+                KeyEvent.KEYCODE_DPAD_UP -> menu.select(-1)
+                KeyEvent.KEYCODE_DPAD_DOWN -> menu.select(1)
+            }
             watchRow.isActive -> when (code) {
                 KeyEvent.KEYCODE_DPAD_LEFT -> watchRow.move(-1)
                 KeyEvent.KEYCODE_DPAD_RIGHT -> watchRow.move(1)
@@ -318,6 +351,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
                 splash.hide()
             }
             panel.isShowing -> pages.back()
+            menu.isShowing -> closeMenu()
             watchRow.isActive -> leaveRow()
             // On the dock itself Back does nothing: there is nowhere further back than Home.
             else -> dock.close()
@@ -329,6 +363,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         when {
             splash.isShowing -> Unit
             panel.isShowing -> panel.key(KeyEvent.KEYCODE_DPAD_CENTER)
+            menu.isShowing -> choose()
             watchRow.isActive -> watchRow.selected?.let(::open)
             else -> press(dock.selected)
         }
@@ -344,6 +379,55 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
             Tile.Kind.APP -> catalog.launchIntent(tile.packageName)?.let(::start)
         }
         syncRow()
+    }
+
+    // The menu of a tile
+
+    private fun openMenu(tile: Tile): Boolean {
+        val choices = TileChoice.of(tile, dock.tiles, SettingsPages.DOCK_LIMIT)
+        if (choices.isEmpty()) return false
+        dock.isHeld = false
+        dock.mode = DockView.Mode.MENU
+        menu.show(tile, choices, dock.selectedCenter, settings.look.dock.top)
+        return true
+    }
+
+    private fun closeMenu() {
+        menu.hide()
+        dock.mode = DockView.Mode.PLAIN
+    }
+
+    private fun choose() {
+        val key = menu.key
+        val choice = menu.selected
+        when {
+            key == null || menu.isMoving -> closeMenu()
+            choice == TileChoice.MOVE -> {
+                dock.mode = DockView.Mode.MOVING
+                menu.startMoving(dock.selectedCenter)
+            }
+            choice == TileChoice.FULL -> Unit
+            else -> {
+                closeMenu()
+                when (choice) {
+                    TileChoice.ADD -> {
+                        settings.hidden -= key
+                        settings.dock = settings.dock - key + key
+                    }
+                    TileChoice.REMOVE -> settings.dock -= key
+                    else -> settings.hidden += key
+                }
+                dock.changeTiles(arrangement(), closeOn = key.takeIf { choice == TileChoice.ADD })
+                syncRow()
+            }
+        }
+    }
+
+    private fun moveTile(by: Int) {
+        val key = menu.key ?: return
+        settings.dock = DockEdits.slide(settings.dock, dock.tiles.map { it.key }, key, by)
+        dock.changeTiles(arrangement())
+        menu.follow(dock.selectedCenter)
     }
 
     /** What the card names, or its app if that is gone. */
@@ -416,6 +500,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         loader.load(wanted, screenWidth) { loaded ->
             scene.show(look, loaded)
             dock.setGlass(loaded.glass)
+            menu.backdrop.picture = loaded.soft
             dock.setLook(look)
             watchRow.setLook(look, loaded.glass)
             if (!started) {
@@ -434,8 +519,12 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
         return due
     }
 
+    private fun arrangement() = Arrangement.of(apps, settings.dock, settings.hidden, SettingsPages.DOCK_LIMIT)
+
     private fun arrange() {
-        dock.setTiles(Arrangement.of(apps, settings.dock, settings.hidden, SettingsPages.DOCK_LIMIT))
+        // The apps may have changed under the menu.
+        closeMenu()
+        dock.setTiles(arrangement())
         syncRow()
     }
 
@@ -475,6 +564,7 @@ class HomeActivity : Activity(), SettingsPages.Owner, SaverView.Owner {
 
     private val startSaver: Runnable = Runnable {
         if (started && !saver.isOn && !art.isOn && !panel.isShowing && !splash.isShowing) {
+            closeMenu()
             saver.start(settings.saverShow)
         }
     }

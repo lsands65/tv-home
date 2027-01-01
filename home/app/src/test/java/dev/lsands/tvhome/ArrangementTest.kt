@@ -4,6 +4,7 @@ import dev.lsands.tvhome.settings.DockEdits
 import dev.lsands.tvhome.settings.cycle
 import dev.lsands.tvhome.tiles.Arrangement
 import dev.lsands.tvhome.tiles.Tile
+import dev.lsands.tvhome.tiles.TileChoice
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -41,6 +42,28 @@ class ArrangementTest {
         assertEquals(listOf("b", "a"), DockEdits.shift(listOf("a", "b"), "a", 1))
         assertEquals(listOf("a", "b"), DockEdits.shift(listOf("a", "b"), "a", -1))
         assertEquals(listOf("a", "b"), DockEdits.shift(listOf("a", "b"), "x", 1))
+    }
+
+    @Test
+    fun `a tile moves past the neighbour that is on screen, and the others keep their order`() {
+        val saved = listOf("a", "hidden", "b", "gone", "c")
+        val shown = listOf("a", "b", "c")
+        assertEquals(listOf("hidden", "b", "a", "gone", "c"), DockEdits.slide(saved, shown, "a", 1))
+        assertEquals(listOf("a", "hidden", "c", "b", "gone"), DockEdits.slide(saved, shown, "c", -1))
+        assertEquals(saved, DockEdits.slide(saved, shown, "a", -1))
+        assertEquals(saved, DockEdits.slide(saved, shown, "c", 1))
+        assertEquals(saved, DockEdits.slide(saved, shown, "x", 1))
+    }
+
+    @Test
+    fun `holding OK offers what is possible for that tile`() {
+        val dock = apps.take(2)
+        assertEquals(listOf(TileChoice.MOVE, TileChoice.REMOVE, TileChoice.HIDE), TileChoice.of(apps[0], dock, 3))
+        assertEquals(listOf(TileChoice.REMOVE, TileChoice.HIDE), TileChoice.of(apps[0], apps.take(1), 3))
+        assertEquals(listOf(TileChoice.ADD, TileChoice.HIDE), TileChoice.of(apps[2], dock, 3))
+        assertEquals(listOf(TileChoice.FULL, TileChoice.HIDE), TileChoice.of(apps[2], dock, 2))
+        assertEquals(listOf(TileChoice.ADD), TileChoice.of(Tile.SETTINGS, dock, 3))
+        assertEquals(emptyList<TileChoice>(), TileChoice.of(Tile.MORE, dock, 3))
     }
 
     @Test

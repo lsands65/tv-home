@@ -83,6 +83,12 @@ class DockState(private val rowLimit: Int) {
         return true
     }
 
+    /** Brings the dock back, on the tile with [key]. */
+    fun closeOn(key: String) {
+        isOpen = false
+        dockIndex = dock.indexOfFirst { it.key == key }.takeIf { it >= 0 } ?: dock.size
+    }
+
     /** What pressing Home does: the dock, on its first tile. */
     fun reset() {
         isOpen = false
