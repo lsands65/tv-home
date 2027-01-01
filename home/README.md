@@ -7,11 +7,14 @@ until it is chosen as Home.
 
 - **Two looks:** Scenic (the clock stands behind the mountains, glass dock) and Gallery (paintings).
 - **The paintings** are 24 a week from [the list](../art/list.txt), up to half of them of the season. A TV fetches
-  each from the museum when its turn is near, keeps it at screen size (about 20 MB for all of them) and
+  each from the museum when its turn is near, keeps it at screen size (about 25 MB for all of them) and
   removes it when the week is over. Six are in the app, for a TV without internet.
 - **More apps** takes the dock's place and gives it back.
 - **Keep watching** shows the selected app's cards above the dock, from the TV's own watch list.
 - **Screensaver** shows paintings, Apple's aerial films, your own photos or all of them, after a wait or from its tile in More apps.
+- **Art mode**, a tile in More apps, makes the TV a painting on the wall. One stays for an hour or a day, Left and Right
+  browse, and OK saves a favorite, which the TV keeps when its week is over. Settings, Art mode has the mat border, dimming in the
+  evening, and how long it keeps the TV on, which is four hours after the last button to begin with.
 - **Your photos** come from a phone: Settings, Screensaver, Your photos shows a code to scan. The page it opens is
   on the TV itself, for the home network only, and is gone when that screen is left.
 - **Steam Deck tile** switches the TV to the Deck's HDMI input. With the Deck's network address set in Settings, it
@@ -29,7 +32,7 @@ in this folder, committed, pushed and then released.
 |---|---|
 | `HomeActivity.kt` | Owns the screen: starts and stops the parts, sends each key to the right one |
 | `looks/` | Every color, size and timing |
-| `art/` | Which paintings this week has, and fetching, keeping and removing them |
+| `art/` | Which paintings this week has, fetching, keeping and removing them, and Art mode |
 | `scene/` | Background, clock, and when the background changes |
 | `dock/` | The row of tiles, the More apps animation, and coming back from an app |
 | `tiles/` | One tile, and which tiles go where |
@@ -41,7 +44,7 @@ in this folder, committed, pushed and then released.
 | `data/` | Installed apps, HDMI inputs, the watch list and its pictures |
 | `CrashGuard.kt`, `PlainHome.kt` | After two crashes in a minute, Home is a plain list of apps |
 
-Keep it fast: nothing runs while another app is in front, the timers are the clock (once a minute) and
+Keep it fast: nothing runs while another app is in front, the timers are the clock (once a minute, which Art mode uses too) and
 the screensaver, pictures are decoded at
 the size they are shown, glass is a picture blurred ahead of time, and animations only move, scale and fade.
 

@@ -2,7 +2,14 @@ package dev.lsands.tvhome.settings
 
 import android.content.Context
 import android.content.SharedPreferences
+import dev.lsands.tvhome.art.ArtDim
+import dev.lsands.tvhome.art.ArtPace
+import dev.lsands.tvhome.art.ArtShow
+import dev.lsands.tvhome.art.ArtStay
+import dev.lsands.tvhome.art.Favorites
+import dev.lsands.tvhome.art.Piece
 import dev.lsands.tvhome.looks.Look
+import dev.lsands.tvhome.looks.Mat
 import dev.lsands.tvhome.scene.BackgroundChange
 import dev.lsands.tvhome.saver.SaverShow
 import dev.lsands.tvhome.saver.SaverWait
@@ -59,6 +66,36 @@ class HomeSettings(context: Context) {
     var saverIndex: Int
         get() = saved.getInt("saver_index", 0)
         set(value) = saved.edit().putInt("saver_index", value).apply()
+
+    var artShow: ArtShow
+        get() = ArtShow.entries.firstOrNull { it.name == saved.getString("art_show", null) } ?: ArtShow.ALL
+        set(value) = saved.edit().putString("art_show", value.name).apply()
+
+    var artPace: ArtPace
+        get() = ArtPace.entries.firstOrNull { it.name == saved.getString("art_pace", null) } ?: ArtPace.HOUR
+        set(value) = saved.edit().putString("art_pace", value.name).apply()
+
+    var artMat: Mat
+        get() = Mat.entries.firstOrNull { it.name == saved.getString("art_mat", null) } ?: Mat.NONE
+        set(value) = saved.edit().putString("art_mat", value.name).apply()
+
+    var artDim: ArtDim
+        get() = ArtDim.entries.firstOrNull { it.name == saved.getString("art_dim", null) } ?: ArtDim.EIGHT
+        set(value) = saved.edit().putString("art_dim", value.name).apply()
+
+    var artStay: ArtStay
+        get() = ArtStay.entries.firstOrNull { it.name == saved.getString("art_stay", null) } ?: ArtStay.FOUR
+        set(value) = saved.edit().putString("art_stay", value.name).apply()
+
+    var favorites: List<Piece>
+        get() = Favorites.read(saved.getString("favorites", null).orEmpty())
+        set(value) = saved.edit().putString("favorites", Favorites.write(value)).apply()
+
+    /** Which painting Art mode shows, and since when. */
+    val artTurn get() = saved.getInt("art_turn", 0)
+    val artSince get() = saved.getLong("art_since", 0L)
+
+    fun setArt(turn: Int, now: Long) = saved.edit().putInt("art_turn", turn).putLong("art_since", now).apply()
 
     /** How often the look's background has changed, which says which one is showing, and since when. */
     fun sceneTurn(look: Look) = saved.getInt("scene_${look.name}", 0)

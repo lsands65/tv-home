@@ -27,6 +27,20 @@ data class Piece(val address: String, val title: String, val artist: String, val
 
     /** What its picture is called on this TV. */
     val file get() = "${UUID.nameUUIDFromBytes(address.toByteArray())}.jpg"
+
+    val isBuiltIn get() = BUILT_IN.any { it.address == address }
+
+    companion object {
+        /** The paintings that came with the app, for a TV without internet. Their addresses are in its assets. */
+        val BUILT_IN = listOf(
+            Piece("gallery/hudson-river.jpg", "Autumn, On the Hudson River", "Jasper Francis Cropsey"),
+            Piece("gallery/lake-george.jpg", "Lake George", "John William Casilear"),
+            Piece("gallery/sunset-on-the-river.jpg", "Sunset on the River", "Charles-François Daubigny"),
+            Piece("gallery/light-on-the-sea.jpg", "A Light on the Sea", "Winslow Homer"),
+            Piece("gallery/wooded-landscape.jpg", "A Wooded Landscape", "Meindert Hobbema"),
+            Piece("gallery/herdsmen.jpg", "Herdsmen Tending Cattle", "Aelbert Cuyp"),
+        )
+    }
 }
 
 /** What `art/list.txt` in the repo says. */
