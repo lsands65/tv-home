@@ -113,19 +113,13 @@ jobs:
         run: |
           export NEW_APK=$(ls "$PWD"/built/release/*.apk) OLD_APK="$PWD/built/old/old.apk"
           cd tests && python3 -m unittest -v $(printf 'test_tv.%s ' ${{ matrix.part.classes }})
-      # How new parts of Home look, for whoever reviews them.
+      # How parts of Home look, for whoever reviews them, and a picture of whatever failed.
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: pictures-${{ matrix.part.name }}-${{ matrix.api }}
-          path: tests/test-pictures
-          if-no-files-found: ignore
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          # Pictures of Art mode, and of whatever failed.
           name: pictures-${{ matrix.part.name }}-${{ matrix.api }}
           path: |
+            tests/test-pictures
             tests/test-proof
             emulator.log
 
